@@ -13,6 +13,8 @@
   --petal2: #f39bb2;
   --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
   --glow: none;
+  /* Solid surfaces for things that sit over content (sheet, offline strip). */
+  --sheet: #ffffff;
   color-scheme: light;
 }
 
@@ -32,6 +34,7 @@
     --petal2: #ffc2d6;
     --fab-shadow: 0 0 22px #ff8fb188;
     --glow: drop-shadow(0 0 8px #ff8fb1);
+    --sheet: #24183a;
     color-scheme: dark;
   }
 }
@@ -50,8 +53,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-.home { position: relative; max-width: 480px; margin: 0 auto; padding: 34px 18px 110px; min-height: 100vh; overflow: hidden; }
-.home > *:not(.deco) { position: relative; }
+/* overflow clips the blossoms that hang off the right edge; clip (where
+   supported) does it without making .home a scroll container. Nothing on
+   .home may create a containing block for fixed children (no transform,
+   filter, backdrop-filter, contain or will-change), or the FAB, its menu and
+   the item sheet would be positioned and clipped by .home, not the screen. */
+.home { position: relative; max-width: 480px; margin: 0 auto; padding: 34px 18px 110px; min-height: 100vh; overflow: hidden; overflow: clip; }
+/* Lift the content above the decorative blossoms. Only these children: the
+   FAB, its menu and the sheet backdrop must stay position: fixed. */
+.home > :is(header, .tabs, section, .signout) { position: relative; }
 .deco { position: absolute; pointer-events: none; filter: var(--glow); }
 
 .hello { font-size: 13px; color: var(--soft); margin: 0; }
@@ -77,8 +87,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .by { font-size: 11px; color: var(--soft); }
 .who { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
 
-.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.tile { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; font-size: 13px; font-weight: 600; }
+.lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.tile { display: block; width: 100%; overflow-wrap: anywhere; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; font-size: 13px; font-weight: 600; }
 .tile .sub { display: block; font-weight: 400; font-size: 11px; color: var(--soft); margin-top: 2px; }
 .lock { font-size: 10px; }
 
@@ -104,7 +114,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .quickadd .note { font-size: 12px; color: var(--soft); margin: 4px 12px 0; }
 
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
-.sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background-color: Canvas; color: var(--ink); border-radius: 18px 18px 0 0; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background-color: var(--sheet); color: var(--ink); border-radius: 18px 18px 0 0; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
 .sheet label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
 .sheet input, .sheet select, .sheet textarea { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
 .sheet .field { display: flex; align-items: flex-end; gap: 8px; }
@@ -120,7 +130,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .settings-row input[type="text"], .settings-row input:not([type]) { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
 .listscreen .note { font-size: 13px; color: var(--soft); }
 
-.offline-badge { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20; padding: 4px 12px; border-radius: 999px; font-size: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+/* A slim strip in the normal flow above the screen: it pushes the content
+   down while shown instead of covering the greeting or the list title, and
+   stays at the top (solid, so nothing shows through) when scrolling. */
+.offline-badge { position: sticky; top: 0; z-index: 20; display: flex; justify-content: center; padding: calc(4px + env(safe-area-inset-top)) 12px 4px; font-size: 12px; background: var(--sheet); color: var(--ink); border-bottom: 1px solid var(--line); }
 .notices { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; gap: 8px; max-width: 456px; margin: 0 auto; }
 .notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 14px; }
 .notice span { flex: 1; }
