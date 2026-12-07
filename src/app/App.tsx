@@ -1,3 +1,72 @@
+import { useEffect, useState } from 'react'
+import { HashRouter, Route, Routes } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../data/db'
+import { getEngine, startEngine, useMe } from '../data/hooks'
+import { useSession, clearLocalData } from '../auth/useSession'
+import { SignIn } from '../auth/SignIn'
+import { ProfileSetup } from '../auth/ProfileSetup'
+import { Home } from '../screens/Home'
+import { ListScreen } from '../screens/ListScreen'
+import { ListSettings } from '../screens/ListSettings'
+
 export function App() {
-  return <h1>Blossom</h1>
+  const { session, loading } = useSession()
+  if (loading) return <p>Loading…</p>
+  if (!session) return <SignIn />
+  return <Signed userId={session.user.id} />
+}
+
+function Signed({ userId }: { userId: string }) {
+  const [ready, setReady] = useState(false)
+  const me = useMe()
+
+  useEffect(() => {
+    let cancelled = false
+    let stopRef: (() => void) | null = null
+    setReady(false)
+    ;(async () => {
+      const stored = (await db.meta.get('userId'))?.value ?? null
+      if (stored && stored !== userId) await clearLocalData()
+      await db.meta.put({ key: 'userId', value: userId })
+      if (cancelled) return
+      const stop = startEngine()
+      stopRef = stop
+      try {
+        await getEngine().syncNow()
+      } catch {
+        // Offline: carry on with whatever is already stored.
+      }
+      if (!cancelled) setReady(true)
+    })()
+    return () => {
+      cancelled = true
+      stopRef?.()
+    }
+  }, [userId])
+
+  const profile = useLiveQuery(async () => (await db.profiles.get(userId)) ?? null, [userId])
+
+  if (!ready || me !== userId || profile === undefined) return <p>Loading…</p>
+  if (!profile) {
+    return (
+      <main>
+        <p>We couldn't load your profile. Check your connection and try again.</p>
+        <button type="button" onClick={() => getEngine().syncNow().catch(() => {})}>
+          Try again
+        </button>
+      </main>
+    )
+  }
+  if (profile.display_name === null) return <ProfileSetup />
+
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/list/:id" element={<ListScreen />} />
+        <Route path="/list/:id/settings" element={<ListSettings />} />
+      </Routes>
+    </HashRouter>
+  )
 }
