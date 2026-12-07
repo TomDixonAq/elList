@@ -14,5 +14,5 @@ import { App } from '../src/app/App'
 
 test('renders the sign-in screen when signed out', async () => {
   render(<App />)
-  expect(await screen.findByText(/Blossom/)).toBeInTheDocument()
+  expect(await screen.findByText(/elList/)).toBeInTheDocument()
 })

@@ -1,40 +1,42 @@
 :root {
-  --bg: linear-gradient(180deg, #fff5f7 0%, #fdeef2 100%);
-  --card: #ffffffcc;
-  --ink: #3a2a30;
-  --soft: #a07f89;
-  --accent: #e46b8a;
+  --bg: linear-gradient(180deg, #f6e8dc 0%, #f0dccd 100%);
+  --card: #fffaf5cc;
+  --ink: #3a1c16;
+  --soft: #8f6457;
+  --accent: #a8382a;
   --accent-ink: #ffffff;
-  --accent-strong: #c2294f;
-  --chip: #fde0e8;
-  --chipink: #b8405f;
-  --line: #f6dde4;
-  --petal: #f7b8c8;
-  --petal2: #f39bb2;
-  --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  --accent-strong: #7a2418;
+  --chip: #efcfc4;
+  --chipink: #7a2418;
+  --line: #ecd3c6;
+  --leaf: #c9573a;
+  --leaf2: #d98a3d;
+  --fab-shadow: 0 6px 16px rgba(58, 28, 22, 0.25);
   --glow: none;
+  --danger: #a3241a;
   /* Solid surfaces for things that sit over content (sheet, offline strip). */
-  --sheet: #ffffff;
+  --sheet: #fbf3ec;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: radial-gradient(120% 70% at 80% 0%, #4a2a5e 0%, #24183a 55%, #160f26 100%);
-    --card: #ffffff0f;
-    --ink: #f7e9ef;
-    --soft: #b9a0c4;
-    --accent: #ff8fb1;
-    --accent-ink: #2a1730;
-    --accent-strong: #ffc2d6;
-    --chip: #ff8fb12a;
-    --chipink: #ffb3ca;
+    --bg: radial-gradient(120% 70% at 80% 0%, #4a2530 0%, #24161a 55%, #160d10 100%);
+    --card: #ffffff10;
+    --ink: #f3e1db;
+    --soft: #c4a39a;
+    --accent: #e0705a;
+    --accent-ink: #2a1410;
+    --accent-strong: #ffb8a6;
+    --chip: #e0705a2a;
+    --chipink: #ffb8a6;
     --line: #ffffff1c;
-    --petal: #ff9fbf;
-    --petal2: #ffc2d6;
-    --fab-shadow: 0 0 22px #ff8fb188;
-    --glow: drop-shadow(0 0 8px #ff8fb1);
-    --sheet: #24183a;
+    --leaf: #e0705a;
+    --leaf2: #e9a24a;
+    --fab-shadow: 0 0 22px #e0705a77;
+    --glow: drop-shadow(0 0 8px #e0705a88);
+    --danger: #ff9a8a;
+    --sheet: #2b1a1f;
     color-scheme: dark;
   }
 }
@@ -53,13 +55,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* overflow clips the blossoms that hang off the right edge; clip (where
+/* overflow clips the leaves that hang off the right edge; clip (where
    supported) does it without making .home a scroll container. Nothing on
    .home may create a containing block for fixed children (no transform,
    filter, backdrop-filter, contain or will-change), or the FAB, its menu and
    the item sheet would be positioned and clipped by .home, not the screen. */
 .home { position: relative; max-width: 480px; margin: 0 auto; padding: 34px 18px 110px; min-height: 100vh; overflow: hidden; overflow: clip; }
-/* Lift the content above the decorative blossoms. Only these children: the
+/* Lift the content above the decorative leaves. Only these children: the
    FAB, its menu and the sheet backdrop must stay position: fixed. */
 .home > :is(header, .tabs, section, .signout) { position: relative; }
 .deco { position: absolute; pointer-events: none; filter: var(--glow); }
@@ -123,7 +125,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet-actions a { margin-right: auto; font-size: 14px; }
 .sheet button, .listscreen button.danger, .settings-row button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; }
 .sheet .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.danger { color: #c2294f; }
+.danger { color: var(--danger); }
 .sheet-actions .danger { margin-left: auto; }
 .settings-row { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0; font-size: 14px; }
 .settings-row label { display: flex; flex-direction: column; gap: 4px; flex: 1; font-size: 12px; color: var(--soft); }

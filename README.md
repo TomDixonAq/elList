@@ -1,6 +1,6 @@
-# Blossom
+# elList
 
-Blossom is a phone-first, installable, local-first web app that lets two people share lists and tasks. It supports private lists, assignment, due dates and repeating chores, with a cherry blossom theme. Data lives on the device first and syncs through Supabase.
+elList is a phone-first, installable, local-first web app that lets two people share lists and tasks. It supports private lists, assignment, due dates and repeating chores, with an autumn "Rust and spice" theme. Data lives on the device first and syncs through Supabase.
 
 ## Commands
 
@@ -13,7 +13,7 @@ Blossom is a phone-first, installable, local-first web app that lets two people 
 
 ## Setup
 
-Blossom runs on two free services: Supabase (database and sign-in) and GitHub Pages (hosting). You do the account steps by hand once. No email address, name or secret is ever committed: the app only needs two values, which go into GitHub secrets and a local `.env.local` file.
+elList runs on two free services: Supabase (database and sign-in) and GitHub Pages (hosting). You do the account steps by hand once. No email address, name or secret is ever committed: the app only needs two values, which go into GitHub secrets and a local `.env.local` file.
 
 Dashboard menu names change from time to time. If one has moved, look for the setting by name.
 
@@ -33,7 +33,7 @@ The migrations create the tables, the access rules, the two household lists ("Sh
 
 ### 3. Lock down sign-in
 
-Blossom is for exactly two people.
+elList is for exactly two people.
 
 1. Under Authentication → Sign In / Providers, turn **off** "Allow new users to sign up" and **off** "Allow anonymous sign-ins". Leave the Email provider on.
 2. In the Email provider settings, set **Email OTP Length** to **6**. The sign-in screen expects a 6-digit code.
@@ -82,7 +82,7 @@ Under Authentication → URL Configuration:
 
 ### 8. Publish on GitHub Pages
 
-GitHub Pages is free only for **public** repositories on the GitHub Free plan. That's fine for Blossom: the repository contains no secrets, emails or names. The anon key is public by design, and the database rules protect the data.
+GitHub Pages is free only for **public** repositories on the GitHub Free plan. That's fine for elList: the repository contains no secrets, emails or names. The anon key is public by design, and the database rules protect the data.
 
 1. Push the repository to GitHub. Make it public, or use a paid plan.
 2. Go to Settings → Secrets and variables → Actions → New repository secret, and add:
@@ -101,7 +101,7 @@ Copy `.env.example` to `.env.local`, fill in the same two values, then run `npm 
 
 Open the GitHub Pages address on each phone, sign in with the emailed code, and pick your display name.
 
-- **iPhone:** open the address in **Safari**. Tap Share, then **Add to Home Screen**. Open Blossom from the home screen and sign in there, typing the code from the email (don't tap the link, which opens in Safari).
+- **iPhone:** open the address in **Safari**. Tap Share, then **Add to Home Screen**. Open elList from the home screen and sign in there, typing the code from the email (don't tap the link, which opens in Safari).
 - **Android:** open the address in **Chrome**. Tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
 
 The installed app opens full screen, follows the phone's light or dark setting, and works with no signal.

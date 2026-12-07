@@ -13,12 +13,12 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Blossom',
-        short_name: 'Blossom',
+        name: 'elList',
+        short_name: 'elList',
         description: 'Shared lists for two',
         display: 'standalone',
-        theme_color: '#e46b8a',
-        background_color: '#fff5f7',
+        theme_color: '#a8382a',
+        background_color: '#f3e3d6',
         // Relative to the manifest, so they follow `base` (e.g. /repo-name/).
         start_url: './',
         scope: './',

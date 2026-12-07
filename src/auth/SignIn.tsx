@@ -61,7 +61,7 @@ export function SignIn() {
 
   return (
     <main>
-      <h1>Blossom</h1>
+      <h1>elList</h1>
       {sent ? (
         <form onSubmit={verify}>
           <p>Check your email. Tap the link, or type the 6-digit code here</p>

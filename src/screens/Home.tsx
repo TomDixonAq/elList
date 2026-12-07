@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Blossoms } from '../theme/Blossoms'
+import { Leaves } from '../theme/Leaves'
 import { Greeting } from '../components/Greeting'
 import { TaskRow } from '../components/TaskRow'
 import { ListTile } from '../components/ListTile'
@@ -90,7 +90,7 @@ export function Home() {
 
   return (
     <main className="home">
-      <Blossoms />
+      <Leaves />
       <h1 className="sr-only">Home</h1>
       <Greeting />
       <div className="tabs" role="tablist" aria-label="Home">
