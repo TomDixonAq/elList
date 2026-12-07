@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import type { Item, List, Profile } from '../../src/domain/types'
+import {
+  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, sharedLists, sharedTasks, whoLabel,
+} from '../../src/domain/selectors'
+
+const ME = 'me'
+const THEM = 'them'
+const T = '2026-12-07'
+
+const list = (id: string, o: Partial<List> = {}): List => ({
+  id, name: id, owner_id: ME, is_household: false, is_shared: false, updated_at: '2026-12-01T00:00:00Z', deleted_at: null, ...o,
+})
+let n = 0
+const item = (id: string, o: Partial<Item> = {}): Item => ({
+  id, list_id: 'L', text: id, assignee_id: null, due_date: null, repeat: null, repeat_assign: 'same', note: null,
+  completed_at: null, completed_by: null, created_by: ME,
+  created_at: `2026-12-01T00:00:${String(n++).padStart(2, '0')}Z`, updated_at: '2026-12-01T00:00:00Z', deleted_at: null, ...o,
+})
+const ids = (xs: Item[]) => xs.map((x) => x.id)
+
+const lists = [
+  list('mine'),
+  list('shared', { is_shared: true }),
+  list('house', { owner_id: null, is_household: true, is_shared: true }),
+  list('gone', { is_shared: true, deleted_at: '2026-12-02T00:00:00Z' }),
+]
+
+describe('myTasks', () => {
+  it('includes items from partner private lists (list absent) assigned to me', () => {
+    const items = [item('a', { list_id: 'partner-private', assignee_id: ME }), item('b', { list_id: 'mine', assignee_id: THEM })]
+    expect(ids(myTasks(items, lists, ME, { completed: false, today: T }))).toEqual(['a'])
+  })
+  it('excludes deleted items and items on deleted lists', () => {
+    const items = [
+      item('a', { list_id: 'mine', assignee_id: ME }),
+      item('b', { list_id: 'mine', assignee_id: ME, deleted_at: 'x' }),
+      item('c', { list_id: 'gone', assignee_id: ME }),
+    ]
+    expect(ids(myTasks(items, lists, ME, { completed: false, today: T }))).toEqual(['a'])
+  })
+})
+
+describe('sharedTasks', () => {
+  it('excludes items whose list is not present or is private', () => {
+    const items = [
+      item('absent', { list_id: 'nowhere', assignee_id: THEM }),
+      item('private', { list_id: 'mine', assignee_id: THEM }),
+      item('ok', { list_id: 'shared', assignee_id: THEM }),
+      item('deletedList', { list_id: 'gone', assignee_id: THEM }),
+    ]
+    expect(ids(sharedTasks(items, lists, ME, { completed: false, today: T }))).toEqual(['ok'])
+  })
+  it('includes unassigned dated items, excludes undated unassigned', () => {
+    const items = [
+      item('dated', { list_id: 'house', due_date: '2026-12-09' }),
+      item('undated', { list_id: 'house' }),
+      item('assigned', { list_id: 'house', assignee_id: ME }),
+    ]
+    expect(ids(sharedTasks(items, lists, ME, { completed: false, today: T })).sort()).toEqual(['assigned', 'dated'])
+  })
+})
+
+describe('compareTasks', () => {
+  it('overdue, then soonest, then undated, then created_at', () => {
+    const items = [
+      item('undatedLate'), // created later than undatedEarly? built in order below
+      item('future', { due_date: '2026-12-20' }),
+      item('soon', { due_date: '2026-12-08' }),
+      item('overdueNewer', { due_date: '2026-12-06' }),
+      item('overdueOlder', { due_date: '2026-12-01' }),
+      item('today', { due_date: T }),
+    ]
+    const undated2 = item('undatedLater')
+    expect(ids([...items, undated2].sort(compareTasks(T)))).toEqual([
+      'overdueOlder', 'overdueNewer', 'today', 'soon', 'future', 'undatedLate', 'undatedLater',
+    ])
+  })
+})
+
+describe('completed option', () => {
+  it('returns only completed items, newest first', () => {
+    const items = [
+      item('open', { list_id: 'mine', assignee_id: ME }),
+      item('old', { list_id: 'mine', assignee_id: ME, completed_at: '2026-12-02T00:00:00Z' }),
+      item('new', { list_id: 'mine', assignee_id: ME, completed_at: '2026-12-05T00:00:00Z' }),
+    ]
+    expect(ids(myTasks(items, lists, ME, { completed: true, today: T }))).toEqual(['new', 'old'])
+    expect(ids(myTasks(items, lists, ME, { completed: false, today: T }))).toEqual(['open'])
+  })
+})
+
+describe('whoLabel', () => {
+  const profiles: Profile[] = [{ id: ME, display_name: 'Me' }, { id: THEM, display_name: 'Sam' }, { id: 'new', display_name: null }]
+  it('returns You / display name / Someone / Anyone', () => {
+    expect(whoLabel(item('x', { assignee_id: ME }), ME, profiles)).toBe('You')
+    expect(whoLabel(item('x', { assignee_id: THEM }), ME, profiles)).toBe('Sam')
+    expect(whoLabel(item('x', { assignee_id: 'new' }), ME, profiles)).toBe('Someone')
+    expect(whoLabel(item('x', { assignee_id: 'unknown' }), ME, profiles)).toBe('Someone')
+    expect(whoLabel(item('x'), ME, profiles)).toBe('Anyone')
+  })
+})
+
+describe('lists and counts', () => {
+  it('myLists and sharedLists exclude deleted lists', () => {
+    expect(myLists(lists, ME).map((l) => l.id)).toEqual(['mine', 'shared'])
+    expect(sharedLists(lists).map((l) => l.id)).toEqual(['shared', 'house'])
+  })
+  it('openCount and completedCount ignore deleted', () => {
+    const items = [
+      item('a', { list_id: 'L' }),
+      item('b', { list_id: 'L', completed_at: 'x' }),
+      item('c', { list_id: 'L', deleted_at: 'x' }),
+      item('d', { list_id: 'other' }),
+      item('e', { list_id: 'L', completed_at: 'x', deleted_at: 'x' }),
+    ]
+    expect(openCount(items, 'L')).toBe(1)
+    expect(completedCount(items)).toBe(1)
+  })
+  it('canEditFully and listNameFor depend on the list being present', () => {
+    expect(canEditFully(item('x', { list_id: 'shared' }), lists)).toBe(true)
+    expect(canEditFully(item('x', { list_id: 'nope' }), lists)).toBe(false)
+    expect(listNameFor(item('x', { list_id: 'shared' }), lists)).toBe('shared')
+    expect(listNameFor(item('x', { list_id: 'nope' }), lists)).toBeNull()
+  })
+})
