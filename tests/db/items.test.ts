@@ -270,6 +270,24 @@ describe('patch_item', () => {
     }
   })
 
+  it('a stale patch with a bad value is still invalid', async () => {
+    const item = await addItem(USER_A, { ts: T2 })
+    const bad: unknown[] = [
+      { due_date: 'garbage' },
+      { assignee_id: 'not a uuid' },
+      { assignee_id: STRANGER },
+      { repeat: 'hourly' },
+      { repeat_assign: 'other' },
+      { text: '   ' },
+      { text: 'x'.repeat(501) },
+      { note: 'x'.repeat(1001) },
+    ]
+    for (const patch of bad) {
+      // T1 is older than every field's clock (T2), so none of these would apply.
+      await expect(patchItem(USER_A, item, patch, T1), JSON.stringify(patch)).rejects.toThrow(/invalid/)
+    }
+  })
+
   it('an item the caller cannot see is not found', async () => {
     await expect(patchItem(USER_A, i2, { note: 'x' }, T1)).rejects.toThrow(/not_found/)
     await expect(patchItem(USER_A, uuidv4(), { note: 'x' }, T1)).rejects.toThrow(/not_found/)
@@ -349,8 +367,50 @@ describe('complete_item and uncomplete_item', () => {
     const m1 = uuidv4()
     await completeItem(USER_A, item, '2026-12-01', m1)
     await uncompleteItem(USER_A, item)
+    // Clear the clock so only the mutation ledger can stop the replay.
+    await db.query("update items set field_clock = '{}' where id = $1", [item])
     await completeItem(USER_A, item, '2026-12-01', m1)
     expect((await row(item))?.completed_at).toBeNull()
+  })
+
+  it('an untick with an older timestamp does not clear a newer tick', async () => {
+    const item = await addItem(USER_A)
+    await completeItem(USER_B, item, '2026-12-01', uuidv4(), T2)
+    await uncompleteItem(USER_A, item, uuidv4(), T1)
+    const r = await row(item)
+    expect(r?.completed_at?.toISOString()).toBe(new Date(T2).toISOString())
+    expect(r?.completed_by).toBe(USER_B)
+    expect(new Date(r!.field_clock.completed).toISOString()).toBe(new Date(T2).toISOString())
+  })
+
+  it('a tick with an older timestamp does not override a newer untick', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await completeItem(USER_A, item, '2026-12-01', uuidv4(), T1)
+    await uncompleteItem(USER_B, item, uuidv4(), T3)
+    await completeItem(USER_A, item, '2026-12-01', uuidv4(), T2)
+    const r = await row(item)
+    expect(r).toMatchObject({ completed_at: null, completed_by: null })
+    expect(new Date(r!.field_clock.completed).toISOString()).toBe(new Date(T3).toISOString())
+    expect(await count('select 1 from items where id = $1', [nextId(item)])).toBe(1)
+  })
+
+  it('a stale tick on a never-ticked item does not create a next occurrence', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await uncompleteItem(USER_B, item, uuidv4(), T3) // nothing to clear, but it stamps the clock
+    await completeItem(USER_A, item, '2026-12-01', uuidv4(), T2)
+    expect((await row(item))?.completed_at).toBeNull()
+    expect(await row(nextId(item))).toBeUndefined()
+  })
+
+  it('a newer tick on an already ticked item keeps the first tick and makes no second occurrence', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await completeItem(USER_A, item, '2026-12-01', uuidv4(), T1)
+    await completeItem(USER_B, item, '2026-12-01', uuidv4(), T2)
+    const r = await row(item)
+    expect(r?.completed_at?.toISOString()).toBe(new Date(T1).toISOString())
+    expect(r?.completed_by).toBe(USER_A)
+    expect(new Date(r!.field_clock.completed).toISOString()).toBe(new Date(T2).toISOString())
+    expect(await count('select 1 from items where id = $1', [nextId(item)])).toBe(1)
   })
 
   it('assignee-only can tick and untick an item on the partner private list', async () => {
@@ -370,6 +430,32 @@ describe('delete_item', () => {
     expect(r?.deleted_at).not.toBeNull()
     expect(r?.completed_at).toBeNull()
     expect(await row(nextId(item))).toBeUndefined()
+  })
+
+  it('deleting a ticked repeating item also deletes its untouched next occurrence', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await completeItem(USER_A, item)
+    await deleteItem(USER_B, item)
+    expect((await row(item))?.deleted_at).not.toBeNull()
+    expect((await row(nextId(item)))?.deleted_at).not.toBeNull()
+  })
+
+  it('a next occurrence someone has edited survives deleting the original', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await completeItem(USER_A, item)
+    await patchItem(USER_B, nextId(item), { note: 'bring the blue bin too' }, T2)
+    await deleteItem(USER_A, item)
+    expect((await row(item))?.deleted_at).not.toBeNull()
+    expect(await row(nextId(item))).toMatchObject({ deleted_at: null, note: 'bring the blue bin too' })
+  })
+
+  it('a next occurrence that was ticked and unticked survives deleting the original', async () => {
+    const item = await addItem(USER_A, { due: '2026-12-01', repeat: 'weekly' })
+    await completeItem(USER_A, item)
+    await completeItem(USER_B, nextId(item), '2026-12-01', uuidv4(), T2)
+    await uncompleteItem(USER_B, nextId(item), uuidv4(), T3)
+    await deleteItem(USER_A, item)
+    expect((await row(nextId(item)))?.deleted_at).toBeNull()
   })
 
   it('every other call on a deleted item is a silent no-op', async () => {

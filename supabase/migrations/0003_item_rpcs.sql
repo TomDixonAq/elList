@@ -12,15 +12,18 @@
 --   * Assignee-only callers (an item on the partner's private list assigned to
 --     them) may only tick, untick, and patch the note.
 --   * Field clashes: a patched field applies only if p_client_ts is newer than
---     the field's clock in field_clock.
---   * Delete wins: on a deleted item every call but delete_item is a no-op.
+--     the field's clock in field_clock. Ticking and unticking share the clock
+--     key 'completed', so the latest tick/untick wins too.
+--   * Delete wins: on a deleted item every call but delete_item is a no-op, and
+--     deleting an item also deletes its untouched next occurrence.
 --   * Ticking a repeating item creates its next occurrence exactly once, with a
 --     deterministic id (uuid v5 of '<item id>:next').
 
 -- uuid_generate_v5 comes from uuid-ossp. Supabase installs it in the
 -- `extensions` schema; the PGlite test harness installs it in `public`. The
--- functions that need it put both schemas on their search_path (a schema that
--- doesn't exist is ignored), so the same SQL runs unchanged in both places.
+-- one function that needs it (next_occurrence_id) puts both schemas on its
+-- search_path (a schema that doesn't exist is ignored), so the same SQL runs
+-- unchanged in both places.
 do $$
 begin
   if not exists (select 1 from pg_extension where extname = 'uuid-ossp') then
@@ -95,6 +98,17 @@ begin
   on conflict (id) do nothing;
   return found;
 end
+$$;
+
+-- The deterministic id of an item's next occurrence. The client derives the
+-- same id (uuid v5, URL namespace, '<item id>:next') for offline ticks.
+create function public.next_occurrence_id(p_item_id uuid) returns uuid
+language sql
+immutable
+strict
+set search_path = public, extensions
+as $$
+  select uuid_generate_v5('6ba7b811-9dad-11d1-80b4-00c04fd430c8'::uuid, p_item_id::text || ':next')
 $$;
 
 -- Locks and returns the item, or raises 'not_found' if it doesn't exist or the
@@ -187,6 +201,8 @@ as $$
 declare
   v_item public.items;
   v_applied jsonb;
+  v_assignee_id uuid;
+  v_due_date date;
 begin
   if not public.claim_mutation(p_mutation_id) then
     return;
@@ -200,6 +216,25 @@ begin
        or (k in ('text', 'repeat_assign') and jsonb_typeof(v) <> 'string')
        or (k in ('assignee_id', 'due_date', 'repeat', 'note') and jsonb_typeof(v) not in ('string', 'null'))
   ) then
+    raise exception 'invalid';
+  end if;
+
+  -- Validate every provided value up front, whether or not it will win the
+  -- clock, so a bad value is 'invalid' however stale it is. Only the
+  -- cross-field rule (a repeat needs a due date) depends on the final row and
+  -- is left to the table constraint below.
+  begin
+    v_assignee_id := (p_patch ->> 'assignee_id')::uuid;
+    v_due_date := (p_patch ->> 'due_date')::date;
+  exception
+    when data_exception then
+      raise exception 'invalid';
+  end;
+  if coalesce(btrim(p_patch ->> 'text') = '' or char_length(btrim(p_patch ->> 'text')) > 500, false)
+     or coalesce(char_length(btrim(p_patch ->> 'note')) > 1000, false)
+     or coalesce(p_patch ->> 'repeat' not in ('daily', 'weekly', 'fortnightly', 'monthly', 'yearly'), false)
+     or coalesce(p_patch ->> 'repeat_assign' not in ('same', 'anyone'), false)
+     or (v_assignee_id is not null and not exists (select 1 from public.profiles where id = v_assignee_id)) then
     raise exception 'invalid';
   end if;
 
@@ -223,8 +258,8 @@ begin
   begin
     update public.items set
       text = case when v_applied ? 'text' then btrim(p_patch ->> 'text') else text end,
-      assignee_id = case when v_applied ? 'assignee_id' then (p_patch ->> 'assignee_id')::uuid else assignee_id end,
-      due_date = case when v_applied ? 'due_date' then (p_patch ->> 'due_date')::date else due_date end,
+      assignee_id = case when v_applied ? 'assignee_id' then v_assignee_id else assignee_id end,
+      due_date = case when v_applied ? 'due_date' then v_due_date else due_date end,
       repeat = case when v_applied ? 'repeat' then p_patch ->> 'repeat' else repeat end,
       repeat_assign = case when v_applied ? 'repeat_assign' then p_patch ->> 'repeat_assign' else repeat_assign end,
       note = case when v_applied ? 'note' then nullif(btrim(p_patch ->> 'note'), '') else note end,
@@ -238,7 +273,10 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
--- complete_item: tick off; a repeating item gets its next occurrence once.
+-- complete_item: tick off. Ticks and unticks share the clock 'completed': the
+-- call applies only if p_client_ts is newer. A repeating item gets its next
+-- occurrence only when it really goes from unticked to ticked, and the insert
+-- is on conflict do nothing, so the next occurrence exists at most once.
 -- ---------------------------------------------------------------------------
 create function public.complete_item(
   p_mutation_id uuid,
@@ -248,7 +286,7 @@ create function public.complete_item(
 ) returns void
 language plpgsql
 security definer
-set search_path = public, extensions
+set search_path = public
 as $$
 declare
   v_item public.items;
@@ -262,19 +300,24 @@ begin
 
   -- Visible means full editor or assignee; both may tick.
   v_item := public.lock_visible_item(p_item_id);
-  if v_item.deleted_at is not null or v_item.completed_at is not null then
+  if v_item.deleted_at is not null
+     or p_client_ts <= coalesce((v_item.field_clock ->> 'completed')::timestamptz, '-infinity') then
     return;
   end if;
 
+  -- Already ticked: the newer tick wins the clock but keeps the first tick's
+  -- time and person ("both people tick it: it's simply ticked").
   update public.items
-  set completed_at = p_client_ts, completed_by = auth.uid()
+  set completed_at = coalesce(completed_at, p_client_ts),
+      completed_by = case when completed_at is null then auth.uid() else completed_by end,
+      field_clock = field_clock || jsonb_build_object('completed', p_client_ts)
   where id = p_item_id;
 
-  if v_item.repeat is not null then
+  if v_item.completed_at is null and v_item.repeat is not null then
     insert into public.items (
       id, list_id, text, assignee_id, due_date, repeat, repeat_assign, note, created_by
     ) values (
-      uuid_generate_v5('6ba7b811-9dad-11d1-80b4-00c04fd430c8'::uuid, p_item_id::text || ':next'),
+      public.next_occurrence_id(p_item_id),
       v_item.list_id,
       v_item.text,
       case when v_item.repeat_assign = 'same' then v_item.assignee_id end,
@@ -290,7 +333,8 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
--- uncomplete_item: untick. A next occurrence already created is left alone.
+-- uncomplete_item: untick, if p_client_ts beats the 'completed' clock. A next
+-- occurrence already created is left alone.
 -- ---------------------------------------------------------------------------
 create function public.uncomplete_item(
   p_mutation_id uuid,
@@ -312,18 +356,24 @@ begin
   end if;
 
   v_item := public.lock_visible_item(p_item_id);
-  if v_item.deleted_at is not null or v_item.completed_at is null then
+  if v_item.deleted_at is not null
+     or p_client_ts <= coalesce((v_item.field_clock ->> 'completed')::timestamptz, '-infinity') then
     return;
   end if;
 
   update public.items
-  set completed_at = null, completed_by = null
+  set completed_at = null,
+      completed_by = null,
+      field_clock = field_clock || jsonb_build_object('completed', p_client_ts)
   where id = p_item_id;
 end
 $$;
 
 -- ---------------------------------------------------------------------------
 -- delete_item: soft delete (pull_changes propagates it). Full editors only.
+-- Delete wins even over a tick that reached the server first: the next
+-- occurrence that tick created is deleted too, unless someone has touched it
+-- (ticked it, or changed any field, which leaves a mark in field_clock).
 -- ---------------------------------------------------------------------------
 create function public.delete_item(p_mutation_id uuid, p_item_id uuid) returns void
 language plpgsql
@@ -346,6 +396,13 @@ begin
   end if;
 
   update public.items set deleted_at = now() where id = p_item_id;
+
+  update public.items
+  set deleted_at = now()
+  where id = public.next_occurrence_id(p_item_id)
+    and deleted_at is null
+    and completed_at is null
+    and field_clock = '{}'::jsonb;
 end
 $$;
 
@@ -354,6 +411,7 @@ $$;
 -- ---------------------------------------------------------------------------
 revoke execute on function public.claim_mutation(uuid) from public, anon, authenticated;
 revoke execute on function public.lock_visible_item(uuid) from public, anon, authenticated;
+revoke execute on function public.next_occurrence_id(uuid) from public, anon, authenticated;
 
 revoke execute on function public.next_due_date(date, text, date) from public, anon;
 revoke execute on function public.add_item(uuid, uuid, uuid, text, uuid, date, text, text, text, timestamptz) from public, anon;
