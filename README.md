@@ -109,3 +109,7 @@ The installed app opens full screen, follows the phone's light or dark setting, 
 ### If it stops working: the project is paused
 
 Free Supabase projects pause after about 7 days with no activity. The app then can't sync, and can't sign anyone in. To fix it, open the project in the Supabase dashboard and click **Restore project** (or "Resume"). It takes a few minutes, and no data is lost. Supabase only keeps paused projects restorable for a limited time, so don't leave it paused for months. Using the app regularly keeps the project awake.
+
+## Licence
+
+All rights reserved. See [LICENSE](LICENSE). The code is public only so that it can be hosted on GitHub Pages.
