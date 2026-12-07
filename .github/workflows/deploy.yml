@@ -25,6 +25,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Check the Supabase secrets are set
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is empty or missing. Add it under Settings > Secrets and variables > Actions (see README, Setup)."
+              missing=1
+            fi
+          done
+          exit $missing
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
