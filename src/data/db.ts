@@ -23,6 +23,8 @@ export interface Notice {
   id?: number
   message: string
   at: string
+  /** How many refusals this notice stands for (identical ones are merged). Missing means 1. */
+  count?: number
 }
 
 /** The local store. The UI renders only from here. */

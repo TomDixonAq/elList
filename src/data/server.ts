@@ -88,6 +88,8 @@ export class SupabaseServer implements SyncServer {
       result = await this.client.rpc(name, args)
     } catch (e) {
       // supabase-js only throws for transport failures (aborts, timeouts).
+      // Most of those come back as status 0 instead, which rpcErrorFrom
+      // also treats as 'network'.
       throw new RpcError('network', e instanceof Error ? e.message : String(e))
     }
     if (result.error) throw rpcErrorFrom(result.error, result.status)

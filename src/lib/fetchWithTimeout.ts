@@ -1,0 +1,29 @@
+/** How long any Supabase request may take before it is abandoned. */
+export const REQUEST_TIMEOUT_MS = 15_000
+
+/** One signal that aborts when any of `signals` does. */
+function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any(signals)
+  const controller = new AbortController()
+  for (const s of signals) {
+    if (s.aborted) {
+      controller.abort(s.reason)
+      break
+    }
+    s.addEventListener('abort', () => controller.abort(s.reason), { once: true })
+  }
+  return controller.signal
+}
+
+/**
+ * Wraps fetch so every request gives up after `ms` (rejecting with a
+ * TimeoutError) instead of hanging on a weak signal. A signal the caller
+ * passes still works too.
+ */
+export function withTimeout(base?: typeof fetch, ms: number = REQUEST_TIMEOUT_MS): typeof fetch {
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(ms)
+    const signal = init?.signal ? anySignal([init.signal, timeout]) : timeout
+    return (base ?? fetch)(input, { ...init, signal })
+  }
+}

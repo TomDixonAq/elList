@@ -9,7 +9,10 @@ export function Notices() {
     <div className="notices">
       {notices.map((n) => (
         <div key={n.id} className="notice" role="status">
-          <span>{n.message}</span>
+          <span>
+            {n.message}
+            {(n.count ?? 1) > 1 && ` (${n.count})`}
+          </span>
           <button type="button" aria-label="Dismiss" onClick={() => void db.notices.delete(n.id!)}>
             ×
           </button>

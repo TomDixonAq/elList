@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import itemRpcsSql from '../../supabase/migrations/0003_item_rpcs.sql?raw'
 import { BlossomDB } from '../../src/data/db'
 import { addItem, completeItem, deleteItem, patchItem, uncompleteItem } from '../../src/data/mutations'
-import { RpcError, rpcErrorFrom } from '../../src/data/server'
+import { RpcError, SupabaseServer, rpcErrorFrom } from '../../src/data/server'
 import { SyncEngine } from '../../src/data/sync'
 import { nextOccurrenceId } from '../../src/domain/recurrence'
 import type { Item, List } from '../../src/domain/types'
@@ -274,6 +274,38 @@ describe('push', () => {
     expect(notices[0].message).toBe("A change couldn't be saved: you no longer have access")
   })
 
+  it('identical refusals share one notice with a count; a different reason gets its own', async () => {
+    await addItem({ listId: LIST, text: 'Milk' }, o())
+    await addItem({ listId: LIST, text: 'Eggs' }, o())
+    await addItem({ listId: LIST, text: 'Bread' }, o())
+    server.failCall(0, 'forbidden')
+    server.failCall(1, 'not_found')
+    server.failCall(2, 'invalid')
+
+    await engine.syncNow()
+
+    const notices = await db.notices.toArray()
+    expect(notices.map((n) => [n.message, n.count ?? 1])).toEqual([
+      ["A change couldn't be saved: you no longer have access", 2],
+      ["A change couldn't be saved: it wasn't valid", 1],
+    ])
+  })
+
+  it('a refusal after the notice was dismissed starts a fresh notice', async () => {
+    await addItem({ listId: LIST, text: 'Milk' }, o())
+    server.failCall(0, 'forbidden')
+    await engine.syncNow()
+    await db.notices.clear()
+
+    await addItem({ listId: LIST, text: 'Eggs' }, o())
+    server.failCall(1, 'forbidden')
+    await engine.syncNow()
+
+    const notices = await db.notices.toArray()
+    expect(notices).toHaveLength(1)
+    expect(notices[0].count ?? 1).toBe(1)
+  })
+
   it('does not touch the network when the device is offline', async () => {
     await addItem({ listId: LIST, text: 'Milk' }, o())
     online = false
@@ -473,6 +505,27 @@ describe('rpcErrorFrom', () => {
     const e = rpcErrorFrom(error, status)
     expect(e).toBeInstanceOf(RpcError)
     expect(e.kind).toBe(kind)
+  })
+})
+
+describe('SupabaseServer timeouts', () => {
+  const serverWith = (rpc: () => Promise<unknown>) =>
+    new SupabaseServer({ rpc } as unknown as ConstructorParameters<typeof SupabaseServer>[0])
+
+  it('a request timeout reported by supabase-js (status 0) is a network error', async () => {
+    const server = serverWith(async () => ({
+      data: null,
+      error: { message: 'TimeoutError: signal timed out', details: '', hint: '', code: '' },
+      status: 0,
+    }))
+    await expect(server.pull(null)).rejects.toMatchObject({ name: 'RpcError', kind: 'network' })
+  })
+
+  it('a request timeout thrown by the transport is a network error', async () => {
+    const server = serverWith(async () => {
+      throw new DOMException('signal timed out', 'TimeoutError')
+    })
+    await expect(server.rpc('add_item', {})).rejects.toMatchObject({ name: 'RpcError', kind: 'network' })
   })
 })
 

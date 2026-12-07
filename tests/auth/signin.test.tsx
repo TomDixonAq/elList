@@ -109,6 +109,32 @@ describe('sign-in', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("That email isn't set up for this app.")
   })
 
+  it.each([
+    [{ message: 'email rate limit exceeded', status: 429 }],
+    [{ message: 'For security purposes, you can only request this after 42 seconds.', status: 429 }],
+    [{ message: 'Rate limit reached', status: 400 }],
+  ])('explains a rate limit when sending a code (%o)', async (error) => {
+    auth.signInWithOtp.mockResolvedValue({ error })
+    const user = userEvent.setup()
+    render(<App />)
+    await sendCode(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many attempts. Please wait a few minutes and try again.',
+    )
+  })
+
+  it('explains a rate limit when verifying a code', async () => {
+    auth.verifyOtp.mockResolvedValue({ error: { message: 'Request rate limit reached', status: 429 } })
+    const user = userEvent.setup()
+    render(<App />)
+    await sendCode(user)
+    await user.type(await screen.findByLabelText('6-digit code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many attempts. Please wait a few minutes and try again.',
+    )
+  })
+
   it('shows a generic message for other errors', async () => {
     auth.signInWithOtp.mockResolvedValue({ error: { message: 'boom', status: 500 } })
     const user = userEvent.setup()
@@ -135,6 +161,30 @@ describe('signed in', () => {
     engine.syncNow.mockRejectedValue(new Error('offline'))
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+  })
+
+  it('shows Home from the local profile while the first sync is still pending', async () => {
+    auth.getSession.mockResolvedValue({ data: { session } })
+    engine.syncNow.mockReturnValue(new Promise(() => {}))
+    await db.meta.put({ key: 'userId', value: 'u1' })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(engine.start).toHaveBeenCalled()
+  })
+
+  it('waits for the first pull when there is no local profile yet', async () => {
+    auth.getSession.mockResolvedValue({ data: { session } })
+    let finish!: () => void
+    engine.syncNow.mockReturnValue(new Promise<void>((r) => (finish = r)))
+    render(<App />)
+    await waitFor(() => expect(engine.syncNow).toHaveBeenCalled())
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    await act(async () => {
+      await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+      finish()
+    })
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
   })
 

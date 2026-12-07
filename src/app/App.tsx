@@ -36,10 +36,15 @@ function Signed({ userId }: { userId: string }) {
       if (cancelled) return
       const stop = startEngine()
       stopRef = stop
-      try {
-        await getEngine().syncNow()
-      } catch {
-        // Offline: carry on with whatever is already stored.
+      // Starting the engine already runs a first sync in the background. With
+      // a profile stored on the phone, show it now rather than wait on the
+      // network; only a first-ever sign-in has nothing to show until it lands.
+      if (!(await db.profiles.get(userId))) {
+        try {
+          await getEngine().syncNow()
+        } catch {
+          // Offline: carry on with whatever is already stored.
+        }
       }
       if (!cancelled) setReady(true)
     })()

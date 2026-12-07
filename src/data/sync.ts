@@ -195,9 +195,14 @@ export class SyncEngine {
 
   private async drop(row: OutboxRow, kind: Exclude<RpcErrorKind, 'network'>): Promise<void> {
     const { db } = this
+    const message = noticeFor(kind)
+    const at = new Date().toISOString()
     await db.transaction('rw', [db.outbox, db.notices, db.meta], async () => {
       await db.outbox.delete(row.seq!)
-      await db.notices.add({ message: noticeFor(kind), at: new Date().toISOString() })
+      // One notice per reason: a repeat bumps the count of the one still showing.
+      const same = await db.notices.filter((n) => n.message === message).first()
+      if (same) await db.notices.update(same.id!, { count: (same.count ?? 1) + 1, at })
+      else await db.notices.add({ message, at })
       await db.meta.put({ key: 'lastPulledAt', value: null })
     })
   }

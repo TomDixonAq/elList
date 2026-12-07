@@ -70,6 +70,13 @@ describe('OfflineBadge', () => {
 })
 
 describe('Notices', () => {
+  it('shows how many times a merged notice happened', async () => {
+    const message = "A change couldn't be saved: it wasn't valid"
+    await db.notices.add({ message, at: '2026-12-07T10:00:00Z', count: 3 })
+    render(<Notices />)
+    expect(await screen.findByText(`${message} (3)`)).toBeInTheDocument()
+  })
+
   it('renders a notice and removes it on dismiss', async () => {
     const message = "A change couldn't be saved: you no longer have access"
     await db.notices.add({ message, at: '2026-12-07T10:00:00Z' })

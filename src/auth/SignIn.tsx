@@ -4,8 +4,16 @@ import { supabase } from '../lib/supabase'
 const NOT_SET_UP = "That email isn't set up for this app."
 const WRONG_CODE = "That code didn't work. Check it and try again."
 const GENERIC = 'Something went wrong. Please try again.'
+const RATE_LIMITED = 'Too many attempts. Please wait a few minutes and try again.'
 
-function messageFor(error: { message?: string; status?: number }): string {
+type AuthErrorLike = { message?: string; status?: number }
+
+function isRateLimited(error: AuthErrorLike): boolean {
+  return error.status === 429 || /rate limit/i.test(error.message ?? '')
+}
+
+function messageFor(error: AuthErrorLike): string {
+  if (isRateLimited(error)) return RATE_LIMITED
   if (/signups? not allowed/i.test(error.message ?? '') || error.status === 422 || error.status === 400) {
     return NOT_SET_UP
   }
@@ -43,7 +51,7 @@ export function SignIn() {
     setError(null)
     try {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
-      if (error) setError(WRONG_CODE)
+      if (error) setError(isRateLimited(error) ? RATE_LIMITED : WRONG_CODE)
     } catch {
       setError(GENERIC)
     } finally {
