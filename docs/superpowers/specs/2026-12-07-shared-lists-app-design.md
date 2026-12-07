@@ -6,7 +6,7 @@ Working name: **Blossom** (Claude's suggestion, easy to change)
 
 ## 1. Intent: why this exists
 
-Two people who live together (the owner and their partner, Ellis) each keep lists on their own phones. Neither can see the other's lists. In practice this means things get missed: one of them goes shopping, and the things the other one needed don't get bought.
+Two people who live together (the owner and their partner) each keep lists on their own phones. Neither can see the other's lists. In practice this means things get missed: one of them goes shopping, and the things the other one needed don't get bought.
 
 The app is one shared place for both of them to keep:
 - things to do,
@@ -16,7 +16,7 @@ The app is one shared place for both of them to keep:
 
 It shows each person what is theirs to do, and it shows both of them everything they share.
 
-Ellis makes lists all the time; it is her preferred way to organise. The app has to suit someone who makes lots of lists, quickly. If making a list or adding an item feels slow or fiddly, the app has failed.
+The partner makes lists all the time; it is her preferred way to organise. The app has to suit someone who makes lots of lists, quickly. If making a list or adding an item feels slow or fiddly, the app has failed.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -57,7 +57,7 @@ Ellis makes lists all the time; it is her preferred way to organise. The app has
 | 1 | **Phone-first website (installable to the home screen) + Supabase** for sign-in, database and live updates | Privacy rules for private lists can be enforced in the database itself (Postgres row-level security), and the "everything assigned to me across all lists" view is a simple query. Free tier is enough. Supports web push for phase 2. | **Chosen.** Claude recommended it; the owner left the technical side to Claude and did not object. |
 | 2 | Same website, with Firebase instead of Supabase | Equally capable, and its notifications are slightly more mature, but the "assigned to me across lists, without revealing private lists" view is harder to model in Firebase and easier to get wrong. | Not chosen |
 | — | Native App Store / Play Store app | Store reviews and fees, and more complexity, for two users. | Ruled out |
-| — | Claude artifact with built-in storage | Quick to make, but Ellis would need to be inside the owner's Claude organisation, and it doesn't fit the GitHub workflow. | Ruled out |
+| — | Claude artifact with built-in storage | Quick to make, but the partner would need to be inside the owner's Claude organisation, and it doesn't fit the GitHub workflow. | Ruled out |
 
 ## 5. What the app does (phase 1)
 

@@ -548,11 +548,11 @@ it('shows profile setup when display_name is null')
   5. `ShowCompleted` under each tab's task section.
   6. The FAB opens a small menu with "Add to To do" and "New list". New list needs a connection; when offline it shows "You're offline. New lists need a connection."
 
-- [ ] **Step 1: Write the failing tests**, seeding Dexie with profiles A ("Sam") and B ("Ellis"), with A as `me`:
+- [ ] **Step 1: Write the failing tests**, seeding Dexie with profiles A ("Sam") and B ("Alex"), with A as `me`:
 ```ts
 it('shows Mine and Shared tabs and no hard-coded names', /* getByRole('tab',{name:'Mine'}), {name:'Shared'} */)
 it('Mine lists my tasks including one from a hidden private list, without a list name')
-it('Shared shows who chips: You / Ellis / Anyone')
+it('Shared shows who chips: You / Alex / Anyone')
 it('ticking a task hides it and increments Show completed (n)')
 it('Show completed reveals ticked tasks and allows unticking')
 ```
@@ -659,7 +659,7 @@ Claude can't create accounts or enter credentials. The owner does the account st
   8. In GitHub, set Settings → Pages → Source to "GitHub Actions".
   9. Free projects pause after about 7 days with no use. Unpause the project from the dashboard if that happens.
 - [ ] **Step 2:** The owner follows the steps above. Then push to `main` and confirm the workflow goes green with `gh run watch`.
-- [ ] **Step 3: Smoke test on two phones.** The owner and Ellis each sign in with a code and set their names. Then check:
+- [ ] **Step 3: Smoke test on two phones.** The owner and the partner each sign in with a code and set their names. Then check:
   1. **Live updates:** one phone adds "Milk" to Shopping, and it appears on the other within a few seconds.
   2. **Private lists:** one phone makes a private list with two items and assigns one to the other person. Only that item shows up in the other person's Mine tab, with no list name.
   3. **Offline:** turn on airplane mode and tick two items. The phone shows "Offline · 2 waiting". Turn airplane mode off, and both changes sync.

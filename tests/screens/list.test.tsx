@@ -60,11 +60,11 @@ beforeEach(async () => {
   engine.syncNow.mockResolvedValue(undefined)
   setEngineForTests(engine as unknown as SyncEngine)
   await db.meta.put({ key: 'userId', value: A })
-  await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Ellis' }])
+  await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Alex' }])
   await db.lists.bulkPut([
     list(TODO, 'To do', { is_household: true }),
     list(MINE, 'Gift ideas', { owner_id: A, is_shared: true }),
-    list('theirs', 'Ellis list', { owner_id: B }),
+    list('theirs', 'Alex list', { owner_id: B }),
   ])
   await db.items.bulkPut([
     item('i1', 'Wrap paper'),
@@ -98,7 +98,7 @@ describe('ListScreen', () => {
 
   it('hides the settings cog on a list the partner owns', async () => {
     renderAt('/list/theirs')
-    await screen.findByRole('heading', { name: 'Ellis list' })
+    await screen.findByRole('heading', { name: 'Alex list' })
     expect(screen.queryByRole('link', { name: 'List settings' })).not.toBeInTheDocument()
   })
 
@@ -167,8 +167,8 @@ describe('ItemSheet', () => {
     renderAt(`/list/${MINE}`)
     const dlg = within(await open(user, 'Wrap paper'))
     const sel = dlg.getByRole('combobox', { name: 'Assignee' })
-    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Nobody', 'You', 'Ellis'])
-    await user.selectOptions(sel, 'Ellis')
+    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Nobody', 'You', 'Alex'])
+    await user.selectOptions(sel, 'Alex')
     expect((await db.items.get('i1'))!.assignee_id).toBe(B)
   })
 

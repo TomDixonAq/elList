@@ -61,7 +61,7 @@ beforeEach(async () => {
   engine.syncNow.mockResolvedValue(undefined)
   setEngineForTests(engine as unknown as SyncEngine)
   await db.meta.put({ key: 'userId', value: A })
-  await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Ellis' }])
+  await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Alex' }])
   await db.lists.bulkPut([
     list(TODO, 'To do', { is_household: true }),
     list(SHOP, 'Shopping', { is_household: true }),
@@ -95,14 +95,14 @@ describe('Home', () => {
     expect(screen.getByText(/private/)).toBeInTheDocument()
   })
 
-  it('Shared shows who chips: You / Ellis / Anyone', async () => {
+  it('Shared shows who chips: You / Alex / Anyone', async () => {
     const user = userEvent.setup()
     renderHome()
     await user.click(await screen.findByRole('tab', { name: 'Shared' }))
     expect(localStorage.getItem('blossom.homeTab')).toBe('shared')
     const you = (await screen.findByText('Book boiler service')).closest('li')!
     expect(within(you).getByText('You')).toBeInTheDocument()
-    expect(within(screen.getByText('Pick up prescription').closest('li')!).getByText('Ellis')).toBeInTheDocument()
+    expect(within(screen.getByText('Pick up prescription').closest('li')!).getByText('Alex')).toBeInTheDocument()
     const bins = screen.getByText('Bins out').closest('li')!
     expect(within(bins).getByText('Anyone')).toBeInTheDocument()
     expect(bins).toHaveTextContent('↻')
