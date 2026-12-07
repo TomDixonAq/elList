@@ -10,6 +10,8 @@ const i1 = '20000000-0000-4000-8000-000000000001' // on L, assigned to A
 const i2 = '20000000-0000-4000-8000-000000000002' // on L, unassigned
 const s1 = '20000000-0000-4000-8000-000000000003' // on S
 const h1 = '20000000-0000-4000-8000-000000000004' // on H
+const SHOPPING = '00000000-0000-4000-8000-000000000001' // seeded household lists
+const TODO = '00000000-0000-4000-8000-000000000002'
 
 let db: PGlite
 
@@ -57,7 +59,7 @@ describe('privacy (row-level security)', () => {
 
   it('both see shared and household lists and their items', async () => {
     for (const user of [USER_A, USER_B]) {
-      expect(await asUser(db, user, () => ids('select id from lists where id <> $1', [L]))).toEqual([S, H].sort())
+      expect(await asUser(db, user, () => ids('select id from lists where id <> $1', [L]))).toEqual([S, H, SHOPPING, TODO].sort())
       expect(await asUser(db, user, () => ids('select id from items where list_id <> $1', [L]))).toEqual(
         [s1, h1].sort(),
       )

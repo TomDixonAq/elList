@@ -502,7 +502,7 @@ describe('access', () => {
     }
   })
 
-  it('only the public item functions are executable by authenticated users', async () => {
+  it('only the public client functions are executable by authenticated users', async () => {
     const res = await db.query<{ proname: string }>(
       `select p.proname
          from pg_proc p
@@ -517,10 +517,16 @@ describe('access', () => {
     expect(res.rows.map((r) => r.proname)).toEqual([
       'add_item',
       'complete_item',
+      'create_list',
       'delete_item',
+      'delete_list',
       'next_due_date',
       'patch_item',
+      'pull_changes',
+      'rename_list',
+      'set_list_shared',
       'uncomplete_item',
+      'update_profile',
     ])
   })
 })
