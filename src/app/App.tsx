@@ -9,6 +9,8 @@ import { ProfileSetup } from '../auth/ProfileSetup'
 import { Home } from '../screens/Home'
 import { ListScreen } from '../screens/ListScreen'
 import { ListSettings } from '../screens/ListSettings'
+import { OfflineBadge } from '../components/OfflineBadge'
+import { Notices } from '../components/Notices'
 
 export function App() {
   const { session, loading } = useSession()
@@ -64,6 +66,8 @@ function Signed({ userId }: { userId: string }) {
 
   return (
     <HashRouter>
+      <OfflineBadge />
+      <Notices />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/list/:id" element={<ListScreen />} />

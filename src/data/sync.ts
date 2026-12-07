@@ -17,16 +17,9 @@ const INTERVAL_MS = 60_000
 
 const defaultIsOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine)
 
-function noticeFor(kind: Exclude<RpcErrorKind, 'network'>, text: string | undefined): string {
-  const what = text ? `“${text}”` : 'an item'
-  switch (kind) {
-    case 'forbidden':
-      return `A change to ${what} wasn't saved: you can no longer edit it.`
-    case 'not_found':
-      return `A change to ${what} wasn't saved: it's no longer available.`
-    case 'invalid':
-      return `A change to ${what} couldn't be saved.`
-  }
+function noticeFor(kind: Exclude<RpcErrorKind, 'network'>): string {
+  const reason = kind === 'invalid' ? "it wasn't valid" : 'you no longer have access'
+  return `A change couldn't be saved: ${reason}`
 }
 
 export class SyncEngine {
@@ -202,10 +195,9 @@ export class SyncEngine {
 
   private async drop(row: OutboxRow, kind: Exclude<RpcErrorKind, 'network'>): Promise<void> {
     const { db } = this
-    await db.transaction('rw', [db.outbox, db.notices, db.meta, db.items], async () => {
-      const text = row.itemIds.length > 0 ? (await db.items.get(row.itemIds[0]))?.text : undefined
+    await db.transaction('rw', [db.outbox, db.notices, db.meta], async () => {
       await db.outbox.delete(row.seq!)
-      await db.notices.add({ message: noticeFor(kind, text), at: new Date().toISOString() })
+      await db.notices.add({ message: noticeFor(kind), at: new Date().toISOString() })
       await db.meta.put({ key: 'lastPulledAt', value: null })
     })
   }

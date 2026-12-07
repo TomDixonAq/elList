@@ -271,7 +271,7 @@ describe('push', () => {
     expect(await db.outbox.count()).toBe(0)
     const notices = await db.notices.toArray()
     expect(notices).toHaveLength(1)
-    expect(notices[0].message).toEqual(expect.any(String))
+    expect(notices[0].message).toBe("A change couldn't be saved: you no longer have access")
   })
 
   it('does not touch the network when the device is offline', async () => {
