@@ -91,3 +91,31 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fab-menu input { font: inherit; width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); margin-bottom: 6px; }
 .fab-menu .note { font-size: 12px; color: var(--soft); margin: 0; padding: 6px 12px; }
 .signout { display: block; margin: 28px auto 0; background: none; border: 0; font-size: 12px; color: var(--soft); text-decoration: underline; }
+
+.listscreen { max-width: 480px; margin: 0 auto; padding: 18px 18px 90px; min-height: 100vh; }
+.listhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.listhead h1 { flex: 1; font-size: 22px; margin: 0; }
+.listhead a { text-decoration: none; color: var(--accent-strong); font-size: 20px; }
+.listscreen a { color: var(--accent-strong); }
+.empty { color: var(--soft); font-size: 14px; }
+
+.quickadd { position: sticky; bottom: 0; padding: 10px 0 14px; background: var(--bg); }
+.quickadd input { width: 100%; font: inherit; padding: 12px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.quickadd .note { font-size: 12px; color: var(--soft); margin: 4px 12px 0; }
+
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background-color: Canvas; color: var(--ink); border-radius: 18px 18px 0 0; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sheet label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
+.sheet input, .sheet select, .sheet textarea { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.sheet .field { display: flex; align-items: flex-end; gap: 8px; }
+.sheet .field label { flex: 1; }
+.sheet-actions { display: flex; align-items: center; gap: 10px; }
+.sheet-actions a { margin-right: auto; font-size: 14px; }
+.sheet button, .listscreen button.danger, .settings-row button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; }
+.sheet .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.danger { color: #c2294f; }
+.sheet-actions .danger { margin-left: auto; }
+.settings-row { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0; font-size: 14px; }
+.settings-row label { display: flex; flex-direction: column; gap: 4px; flex: 1; font-size: 12px; color: var(--soft); }
+.settings-row input[type="text"], .settings-row input:not([type]) { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.listscreen .note { font-size: 13px; color: var(--soft); }

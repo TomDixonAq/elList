@@ -6,6 +6,7 @@ import { TaskRow } from '../components/TaskRow'
 import { ListTile } from '../components/ListTile'
 import { ShowCompleted } from '../components/ShowCompleted'
 import { Fab } from '../components/Fab'
+import { ItemSheet } from '../components/ItemSheet'
 import { useItems, useLists, useMe, useProfiles } from '../data/hooks'
 import { createList } from '../data/listOps'
 import { signOut } from '../auth/useSession'
@@ -38,6 +39,7 @@ export function Home() {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const setTab = (t: Tab) => {
     setTabState(t)
@@ -56,9 +58,7 @@ export function Home() {
   const completed = me ? select(items, lists, who, { completed: true, today }) : []
   const tiles = shared ? sharedLists(lists) : me ? myLists(lists, me) : []
 
-  const openItem = (item: Item) => {
-    if (lists.some((l) => l.id === item.list_id)) navigate(`/list/${item.list_id}`)
-  }
+  const openItem = (item: Item) => setOpenId(item.id)
 
   const row = (item: Item) => (
     <TaskRow key={item.id} item={item} me={who} profiles={profiles} lists={lists} today={today} showWho={shared} onOpen={openItem} />
@@ -164,6 +164,7 @@ export function Home() {
           {error && <p className="note" role="alert">{error}</p>}
         </div>
       )}
+      {openId !== null && <ItemSheet itemId={openId} onClose={() => setOpenId(null)} />}
       <Fab expanded={menu !== 'closed'} onClick={() => (menu === 'closed' ? setMenu('menu') : closeMenu())} />
     </main>
   )

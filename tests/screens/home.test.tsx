@@ -127,13 +127,26 @@ describe('Home', () => {
     expect(await screen.findByRole('button', { name: 'Complete Old chore' })).toBeInTheDocument()
   })
 
-  it('tapping task text opens its list; hidden-list tasks do nothing', async () => {
+  it('tapping task text opens the item sheet; Open list targets the list when it is local', async () => {
+    const user = userEvent.setup()
+    renderHome()
+    await user.click(await screen.findByText('Book boiler service'))
+    const dlg = within(screen.getByRole('dialog'))
+    expect(dlg.getByRole('textbox', { name: 'Text' })).toHaveValue('Book boiler service')
+    expect(dlg.getByRole('link', { name: 'Open list' })).toHaveAttribute('href', `/list/${TODO}`)
+    await user.click(dlg.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a task from a hidden list opens a note-only sheet with no Open list link', async () => {
     const user = userEvent.setup()
     renderHome()
     await user.click(await screen.findByText('Wrap the big box'))
-    expect(screen.queryByTestId('loc')).not.toBeInTheDocument()
-    await user.click(screen.getByText('Book boiler service'))
-    expect(await screen.findByTestId('loc')).toHaveTextContent(`/list/${TODO}`)
+    const dlg = within(screen.getByRole('dialog'))
+    expect(dlg.getByRole('textbox', { name: 'Text' })).toBeDisabled()
+    expect(dlg.getByRole('textbox', { name: 'Note' })).toBeEnabled()
+    expect(dlg.queryByRole('link', { name: 'Open list' })).not.toBeInTheDocument()
+    expect(dlg.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('FAB creates a new list and opens it', async () => {
