@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { getEngine, startEngine, useMe } from '../data/hooks'
@@ -27,7 +27,9 @@ function Signed({ userId }: { userId: string }) {
     setReady(false)
     ;(async () => {
       const stored = (await db.meta.get('userId'))?.value ?? null
+      if (cancelled) return
       if (stored && stored !== userId) await clearLocalData()
+      if (cancelled) return
       await db.meta.put({ key: 'userId', value: userId })
       if (cancelled) return
       const stop = startEngine()
@@ -66,6 +68,8 @@ function Signed({ userId }: { userId: string }) {
         <Route path="/" element={<Home />} />
         <Route path="/list/:id" element={<ListScreen />} />
         <Route path="/list/:id/settings" element={<ListSettings />} />
+        {/* Magic-link tokens arrive in the hash; land on Home once the session is picked up. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
   )

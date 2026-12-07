@@ -7,7 +7,12 @@ import { SupabaseServer } from './server'
 async function run(name: string, args: Record<string, unknown>): Promise<void> {
   if (!navigator.onLine) throw new Error('offline')
   await new SupabaseServer(supabase).rpc(name, args)
-  await getEngine().syncNow()
+  try {
+    await getEngine().syncNow()
+  } catch (e) {
+    // The change is saved; a failed refresh must not look like a failed operation.
+    console.warn('Sync after change failed', e)
+  }
 }
 
 export async function createList(name: string, isShared = true): Promise<string> {

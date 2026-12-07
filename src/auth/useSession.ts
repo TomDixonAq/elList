@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { db } from '../data/db'
-import { haltEngine } from '../data/hooks'
+import { getEngine, haltEngine } from '../data/hooks'
 
 export function useSession(): { session: Session | null; loading: boolean } {
   const [state, setState] = useState<{ session: Session | null; loading: boolean }>({ session: null, loading: true })
@@ -31,8 +31,10 @@ export function useSession(): { session: Session | null; loading: boolean } {
   return state
 }
 
-/** Removes every locally stored row. */
+/** Stops syncing, waits for any running pass to finish, then removes every locally stored row. */
 export async function clearLocalData(): Promise<void> {
+  haltEngine()
+  await getEngine().idle()
   await db.transaction('rw', db.tables, async () => {
     await Promise.all(db.tables.map((t) => t.clear()))
   })
@@ -42,6 +44,7 @@ export async function clearLocalData(): Promise<void> {
 export async function signOut(): Promise<void> {
   haltEngine()
   try {
+    await getEngine().idle()
     await supabase.auth.signOut()
   } finally {
     await clearLocalData()

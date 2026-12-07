@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 
 const NOT_SET_UP = "That email isn't set up for this app."
+const WRONG_CODE = "That code didn't work. Check it and try again."
 const GENERIC = 'Something went wrong. Please try again.'
 
 function messageFor(error: { message?: string; status?: number }): string {
@@ -42,7 +43,7 @@ export function SignIn() {
     setError(null)
     try {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
-      if (error) setError(GENERIC)
+      if (error) setError(WRONG_CODE)
     } catch {
       setError(GENERIC)
     } finally {
@@ -68,6 +69,16 @@ export function SignIn() {
           </label>
           <button type="submit" disabled={busy || code.trim().length === 0}>
             Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSent(false)
+              setCode('')
+              setError(null)
+            }}
+          >
+            Use a different email
           </button>
         </form>
       ) : (

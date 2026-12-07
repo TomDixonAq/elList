@@ -475,3 +475,30 @@ describe('rpcErrorFrom', () => {
     expect(e.kind).toBe(kind)
   })
 })
+
+describe('SyncEngine.idle', () => {
+  it('resolves only after a running pass has finished', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const slow = new FakeServer()
+    const realPull = slow.pull.bind(slow)
+    slow.pull = async (since) => {
+      await gate
+      return realPull(since)
+    }
+    const e = new SyncEngine(db, slow, () => true)
+    const pass = e.syncNow()
+    let idle = false
+    const waiting = e.idle().then(() => (idle = true))
+    await Promise.resolve()
+    expect(idle).toBe(false)
+    release()
+    await waiting
+    await pass
+    expect(idle).toBe(true)
+  })
+
+  it('resolves at once when nothing is running', async () => {
+    await expect(new SyncEngine(db, new FakeServer(), () => true).idle()).resolves.toBeUndefined()
+  })
+})

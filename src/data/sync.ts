@@ -52,6 +52,11 @@ export class SyncEngine {
     }
   }
 
+  /** Resolves once any running sync pass has finished (never rejects). */
+  idle(): Promise<void> {
+    return this.running ? this.running.catch(() => {}) : Promise.resolve()
+  }
+
   /** Runs a sync pass, or, if one is running, makes sure one more pass follows it. */
   syncNow(): Promise<void> {
     if (this.running) {
