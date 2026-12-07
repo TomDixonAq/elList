@@ -179,6 +179,17 @@ describe('add_item', () => {
     }
   })
 
+  it('sets created_at to the client time, so items added offline keep their order', async () => {
+    const first = await addItem(USER_A, { text: 'first', ts: '2026-12-01T08:00:00Z' })
+    const second = await addItem(USER_A, { text: 'second', ts: '2026-12-01T08:00:05Z' })
+    const res = await db.query<{ id: string; created_at: Date }>(
+      'select id, created_at from items where id = any($1::uuid[]) order by created_at',
+      [[first, second]],
+    )
+    expect(res.rows.map((r) => r.id)).toEqual([first, second])
+    expect(res.rows[0].created_at.toISOString()).toBe('2026-12-01T08:00:00.000Z')
+  })
+
   it('a failed call does not consume its mutation id', async () => {
     const mutation = uuidv4()
     await expect(addItem(USER_A, { text: ' ' }, mutation)).rejects.toThrow(/invalid/)

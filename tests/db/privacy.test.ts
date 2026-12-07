@@ -105,12 +105,11 @@ describe('privacy (row-level security)', () => {
 })
 
 describe('schema', () => {
-  it('creates an empty profile when an auth user is inserted', async () => {
+  it('creates no profile for a third auth user (membership is capped at two)', async () => {
     const id = '00000000-0000-4000-8000-0000000000ff'
     await db.query('insert into auth.users (id) values ($1)', [id])
     const res = await db.query('select display_name from profiles where id = $1', [id])
-    expect(res.rows).toEqual([{ display_name: null }])
-    await db.query('delete from profiles where id = $1', [id])
+    expect(res.rows).toEqual([])
   })
 
   it('enforces list and item constraints', async () => {

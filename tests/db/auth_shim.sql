@@ -6,7 +6,9 @@ create schema if not exists auth;
 
 create table auth.users (
   id uuid primary key,
-  email text
+  email text,
+  -- Supabase sets this for anonymous sign-ins (0006 skips them).
+  is_anonymous boolean not null default false
 );
 
 create or replace function auth.uid() returns uuid
