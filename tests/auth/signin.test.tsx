@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AuthRetryableFetchError } from '@supabase/supabase-js'
 import type { SyncEngine } from '../../src/data/sync'
 
 const auth = vi.hoisted(() => ({
@@ -56,6 +57,19 @@ beforeEach(async () => {
   engine.subscribe.mockReturnValue(() => {})
   setEngineForTests(engine as unknown as SyncEngine)
 })
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+function setOnLine(value: boolean) {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)
+}
+
+/** The callback App registered with onAuthStateChange. */
+function authCallback(): (event: string, session: unknown) => unknown {
+  return auth.onAuthStateChange.mock.calls[0][0]
+}
 
 async function sendCode(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText('Email'), 'a@example.com')
@@ -227,6 +241,7 @@ describe('signed in', () => {
 
 describe('signOut', () => {
   it('halts the engine and empties every table', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     await fillAllTables()
     await db.meta.put({ key: 'userId', value: 'old' })
     engine.start.mockReturnValue(stopFn)
@@ -234,8 +249,54 @@ describe('signOut', () => {
     startEngine()
     await signOut()
     expect(stopFn).toHaveBeenCalled()
-    expect(auth.signOut).toHaveBeenCalled()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
     expect(await totalRows()).toBe(0)
+  })
+
+  it('asks before throwing away unsynced changes, and does nothing on cancel', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await fillAllTables()
+    await db.outbox.add({ mutationId: 'm2', rpc: 'add_item', args: {}, itemIds: [], attempts: 0 })
+    const before = await totalRows()
+
+    expect(await signOut()).toBe(false)
+
+    expect(confirm).toHaveBeenCalledWith("2 change(s) haven't synced yet and will be lost. Sign out anyway?")
+    expect(auth.signOut).not.toHaveBeenCalled()
+    expect(engine.idle).not.toHaveBeenCalled()
+    expect(await totalRows()).toBe(before)
+  })
+
+  it('does not ask when everything has synced', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    expect(await signOut()).toBe(true)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+
+  it('returns to sign-in from Home when signing out offline', async () => {
+    setOnLine(false)
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } })
+    // Offline the revoke request fails; no SIGNED_OUT event reaches the app.
+    auth.signOut.mockResolvedValue({ error: new AuthRetryableFetchError('Failed to fetch', 0) })
+    await db.meta.put({ key: 'userId', value: 'u1' })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(await totalRows()).toBe(0)
+  })
+
+  it('returns to sign-in even if the sign-out call throws', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } })
+    auth.signOut.mockRejectedValue(new TypeError('Failed to fetch'))
+    await db.meta.put({ key: 'userId', value: 'u1' })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
 
   it('does not let a running pass repopulate the tables after the wipe', async () => {
@@ -247,5 +308,106 @@ describe('signOut', () => {
     release()
     await done
     expect(await totalRows()).toBe(0)
+  })
+})
+
+describe('offline cold start (expired access token, refresh cannot reach the server)', () => {
+  const retryable = () => new AuthRetryableFetchError('Failed to fetch', 0)
+
+  /** auth-js 2.120 here: INITIAL_SESSION fires with null and getSession returns the refresh error. */
+  function expiredOffline() {
+    auth.onAuthStateChange.mockImplementation((cb: (e: string, s: unknown) => void) => {
+      queueMicrotask(() => cb('INITIAL_SESSION', null))
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: retryable() })
+  }
+
+  async function storedUser() {
+    await db.meta.put({ key: 'userId', value: 'u1' })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+  }
+
+  it('shows Home for the stored user when offline', async () => {
+    setOnLine(false)
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(engine.start).toHaveBeenCalled()
+  })
+
+  it('shows Home for the stored user when the refresh failed on the network while "online"', async () => {
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+  })
+
+  it('shows sign-in when offline with no stored user', async () => {
+    setOnLine(false)
+    expiredOffline()
+    render(<App />)
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('shows sign-in when online and the session is simply gone', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
+    await storedUser()
+    render(<App />)
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('switches to the real session on TOKEN_REFRESHED and syncs straight away', async () => {
+    setOnLine(false)
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Home' })
+    engine.syncNow.mockClear()
+    await act(async () => authCallback()('TOKEN_REFRESHED', { user: { id: 'u1' } }))
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(engine.syncNow).toHaveBeenCalled()
+  })
+
+  it('a real SIGNED_OUT still shows sign-in', async () => {
+    setOnLine(false)
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Home' })
+    await act(async () => authCallback()('SIGNED_OUT', null))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('back online, a session that is really gone shows sign-in', async () => {
+    setOnLine(false)
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Home' })
+    setOnLine(true)
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('back online, a refresh that still fails on the network stays on Home', async () => {
+    setOnLine(false)
+    expiredOffline()
+    await storedUser()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Home' })
+    setOnLine(true)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(auth.getSession).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
   })
 })

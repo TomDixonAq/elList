@@ -13,10 +13,10 @@ import { OfflineBadge } from '../components/OfflineBadge'
 import { Notices } from '../components/Notices'
 
 export function App() {
-  const { session, loading } = useSession()
+  const { userId, loading } = useSession()
   if (loading) return <p>Loading…</p>
-  if (!session) return <SignIn />
-  return <Signed userId={session.user.id} />
+  if (!userId) return <SignIn />
+  return <Signed userId={userId} />
 }
 
 function Signed({ userId }: { userId: string }) {
