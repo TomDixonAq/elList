@@ -28,6 +28,17 @@ describe('withTimeout', () => {
     expect(base.mock.calls[0][1]).toMatchObject({ method: 'POST', body: 'x' })
   })
 
+  it('falls back to a timer where AbortSignal.timeout is missing (older Safari)', async () => {
+    const original = AbortSignal.timeout
+    Object.defineProperty(AbortSignal, 'timeout', { value: undefined, configurable: true, writable: true })
+    try {
+      const f = withTimeout(hangingFetch(), 20)
+      await expect(f('https://example.test/rest')).rejects.toMatchObject({ name: 'TimeoutError' })
+    } finally {
+      Object.defineProperty(AbortSignal, 'timeout', { value: original, configurable: true, writable: true })
+    }
+  })
+
   it("still honours the caller's own signal", async () => {
     const base = hangingFetch()
     const f = withTimeout(base, 60_000)

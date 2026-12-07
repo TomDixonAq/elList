@@ -299,6 +299,43 @@ describe('signOut', () => {
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
 
+  it('marks the local data signed out before the revoke, so a kill mid-revoke cannot bring it back', async () => {
+    await db.meta.put({ key: 'userId', value: 'u1' })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+    let userIdDuringRevoke: string | null | undefined
+    auth.signOut.mockImplementation(async () => {
+      userIdDuringRevoke = (await db.meta.get('userId'))?.value
+      return new Promise(() => {}) // the app is killed while this hangs
+    })
+    void signOut()
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled())
+    await waitFor(() => expect(userIdDuringRevoke).toBeNull())
+    expect(await db.profiles.get('u1')).toBeDefined() // not wiped yet: still waiting on the revoke
+  })
+
+  it('after an interrupted sign-out, the next cold start shows sign-in even if offline', async () => {
+    setOnLine(false)
+    await db.meta.put({ key: 'userId', value: null })
+    await db.profiles.put({ id: 'u1', display_name: 'Sam' })
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) })
+    render(<App />)
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('after an interrupted sign-out, the next sign-in starts from an empty store', async () => {
+    await fillAllTables()
+    await db.meta.put({ key: 'userId', value: null })
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } })
+    let rowsAtFirstSync = -1
+    engine.syncNow.mockImplementation(async () => {
+      rowsAtFirstSync = (await totalRows()) - 1 // minus the new meta.userId row
+    })
+    render(<App />)
+    await waitFor(() => expect(engine.syncNow).toHaveBeenCalled())
+    expect(rowsAtFirstSync).toBe(0)
+    expect(await db.outbox.count()).toBe(0)
+  })
+
   it('does not let a running pass repopulate the tables after the wipe', async () => {
     let release!: () => void
     engine.idle.mockReturnValue(new Promise<void>((r) => (release = r)))
@@ -349,6 +386,19 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     expiredOffline()
     render(<App />)
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('shows sign-in when offline but no session is stored at all (a real sign-out)', async () => {
+    setOnLine(false)
+    auth.onAuthStateChange.mockImplementation((cb: (e: string, s: unknown) => void) => {
+      queueMicrotask(() => cb('INITIAL_SESSION', null))
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
+    await storedUser()
+    render(<App />)
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument()
   })
 
   it('shows sign-in when online and the session is simply gone', async () => {

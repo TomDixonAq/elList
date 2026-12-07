@@ -130,9 +130,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .settings-row input[type="text"], .settings-row input:not([type]) { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
 .listscreen .note { font-size: 13px; color: var(--soft); }
 
-/* A slim strip in the normal flow above the screen: it pushes the content
-   down while shown instead of covering the greeting or the list title, and
-   stays at the top (solid, so nothing shows through) when scrolling. */
+/* The offline strip (offline only; syncing shows nothing): in the normal flow
+   above the screen, so it pushes the content down instead of covering the
+   greeting or the list title, and stays at the top (solid) when scrolling. */
 .offline-badge { position: sticky; top: 0; z-index: 20; display: flex; justify-content: center; padding: calc(4px + env(safe-area-inset-top)) 12px 4px; font-size: 12px; background: var(--sheet); color: var(--ink); border-bottom: 1px solid var(--line); }
 .notices { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; gap: 8px; max-width: 456px; margin: 0 auto; }
 .notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 14px; }

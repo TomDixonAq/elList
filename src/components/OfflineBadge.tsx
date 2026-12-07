@@ -1,22 +1,18 @@
 import { useSyncStatus } from '../data/hooks'
 
-/** Small status pill: offline with a count of waiting changes, or syncing. */
+/**
+ * The offline strip: "Offline · n waiting" while offline, otherwise nothing.
+ * It takes space in the layout, so it only shows for a state that lasts. A
+ * sync pass runs on every tick and add; showing "Syncing…" here would push
+ * the screen down and back up each time and cause mis-taps.
+ */
 export function OfflineBadge() {
   const status = useSyncStatus()
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || !status.online
-  if (offline) {
-    return (
-      <div className="offline-badge" role="status">
-        Offline · {status.pending} waiting
-      </div>
-    )
-  }
-  if (status.syncing) {
-    return (
-      <div className="offline-badge" role="status">
-        Syncing…
-      </div>
-    )
-  }
-  return null
+  if (!offline) return null
+  return (
+    <div className="offline-badge" role="status">
+      Offline · {status.pending} waiting
+    </div>
+  )
 }

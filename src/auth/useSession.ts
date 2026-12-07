@@ -14,15 +14,17 @@ export interface SessionState {
 const signedOutListeners = new Set<() => void>()
 
 /**
- * The user to keep showing when there is no session but this may only be the
+ * The user to keep showing when there is no session but only because of the
  * network: the access token expired and the refresh couldn't reach Supabase.
- * auth-js keeps the session in storage then, yet reports null (and sends no
- * SIGNED_OUT). The stored user carries on local-only; the engine keeps
- * retrying, and the real session arrives with TOKEN_REFRESHED.
+ * auth-js keeps the session in storage then, yet reports null with a
+ * retryable error (and sends no SIGNED_OUT). The stored user carries on
+ * local-only; the engine keeps retrying, and the real session arrives with
+ * TOKEN_REFRESHED. Null with no error means no session is stored at all (a
+ * real sign-out), so being offline is not enough. A sign-out also sets
+ * meta.userId to null first, so an interrupted one stays signed out.
  */
 async function offlineUser(error: unknown): Promise<string | null> {
-  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
-  if (!offline && !isAuthRetryableFetchError(error)) return null
+  if (!isAuthRetryableFetchError(error)) return null
   try {
     return (await db.meta.get('userId'))?.value ?? null
   } catch {
@@ -129,12 +131,16 @@ export async function signOut(): Promise<boolean> {
   if (pending > 0 && !window.confirm(`${pending} change(s) haven't synced yet and will be lost. Sign out anyway?`)) {
     return false
   }
+  for (const cb of signedOutListeners) cb()
+  // Mark the local data as signed out before the revoke request: if the app
+  // is killed while it hangs, the next start must not bring this user back,
+  // and the next sign-in wipes the leftovers (Signed compares meta.userId).
+  await db.meta.put({ key: 'userId', value: null })
   try {
     await supabase.auth.signOut({ scope: 'local' })
   } catch {
     // Signed out of this device regardless; the server revoke is best effort.
   }
-  for (const cb of signedOutListeners) cb()
   await clearLocalData()
   return true
 }

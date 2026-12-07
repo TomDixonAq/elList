@@ -51,10 +51,17 @@ describe('OfflineBadge', () => {
     expect(screen.getByText('Offline · 1 waiting')).toBeInTheDocument()
   })
 
-  it('shows "Syncing…" only when online and syncing', () => {
+  it('shows nothing while a sync pass runs online, so the layout never jumps', () => {
     engine.status = { online: true, pending: 1, syncing: true }
+    const { container } = render(<OfflineBadge />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('stays on the offline strip while a pass runs offline', () => {
+    setOnLine(false)
+    engine.status = { online: false, pending: 2, syncing: true }
     render(<OfflineBadge />)
-    expect(screen.getByText('Syncing…')).toBeInTheDocument()
+    expect(screen.getByText('Offline · 2 waiting')).toBeInTheDocument()
   })
 
   it('shows nothing when online and the outbox is empty', () => {

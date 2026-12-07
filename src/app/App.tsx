@@ -28,9 +28,11 @@ function Signed({ userId }: { userId: string }) {
     let stopRef: (() => void) | null = null
     setReady(false)
     ;(async () => {
-      const stored = (await db.meta.get('userId'))?.value ?? null
+      // No row: a fresh store. A row for someone else, or null (a sign-out
+      // that was interrupted before its wipe): clear it all first.
+      const stored = await db.meta.get('userId')
       if (cancelled) return
-      if (stored && stored !== userId) await clearLocalData()
+      if (stored && stored.value !== userId) await clearLocalData()
       if (cancelled) return
       await db.meta.put({ key: 'userId', value: userId })
       if (cancelled) return
