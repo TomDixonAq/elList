@@ -1,4 +1,4 @@
--- Blossom: tables, constraints and triggers.
+-- elList: tables, constraints and triggers.
 -- Access rules (helpers, RLS, grants) live in 0002_access.sql.
 
 -- ---------------------------------------------------------------------------

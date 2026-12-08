@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Status: draft, waiting for approval
-Working name: **Blossom** (Claude's suggestion, easy to change)
+Name: **elList**
 
 ## 1. Intent: why this exists
 
@@ -25,7 +25,7 @@ The partner makes lists all the time; it is her preferred way to organise. The a
 - Each person can create any number of lists with any name, either shared or private.
 - Items can be assigned to a person, given a due date, and set to repeat.
 - Each person has a dashboard showing what is theirs ("Mine") and a view of everything shared ("Shared").
-- It feels cheerful: a cherry blossom theme with light and dark modes.
+- It feels cheerful: an autumn "Rust and spice" theme with light and dark modes.
 - It works with no signal. You can tick, add and edit items in a shop with no reception, and the changes sync later.
 - It costs nothing to run at this scale.
 - The code lives on GitHub, so the owner can keep developing it from Claude Code in the web browser (claude.ai/code) as well as from the desktop app.
@@ -142,12 +142,12 @@ Opening a list shows its items: unticked first, in the order they were added, wi
 - This makes the app **local-first** from the start: a local store on the phone plus a queue of changes waiting to sync. It is not a cache added later.
 
 ### 5.7 Look and feel
-- **Light mode: "Blush & petals".** Soft blush-pink background, white rounded cards, a rose-pink accent (around `#e46b8a`), cherry blossom flowers in the top corner, and a few stray petals. Round tick circles. Due dates are shown as small pink tags.
-- **Dark mode: "Night sakura".** A deep plum-to-navy night-sky background, translucent cards, a glowing pink accent (around `#ff8fb1`), and glowing blossoms.
+- **Light mode: "Rust and spice".** A warm cream-to-peach background, soft rounded cards, a rust accent (around `#a8382a`), oak leaves in the top corner, and a few falling leaflets. Round tick circles. Due dates are shown as small rust tags.
+- **Dark mode.** A deep wine-to-near-black background, translucent cards, a glowing terracotta accent (around `#e0705a`), and glowing leaves.
 - The app follows the phone's light/dark setting. *(Claude's call: a manual override switch is optional.)*
 - A friendly greeting with the date at the top, such as "Good morning / Monday 7 December".
 - The approved mockups are in `.superpowers/brainstorm/*/content/tabs-layout.html` and `theme-directions-v3.html`. These are for reference only; they are not production code.
-- It can be installed to the home screen on iPhone and Android, with its own icon and name (a blossom icon) and full-screen with no browser bars.
+- It can be installed to the home screen on iPhone and Android, with its own icon and name (an oak leaf icon) and full-screen with no browser bars.
 
 ## 6. Technical decisions already made
 - A **phone-first web app**, installable to the home screen (a PWA).

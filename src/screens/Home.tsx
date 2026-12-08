@@ -15,7 +15,7 @@ import { myLists, myTasks, openCount, sharedLists, sharedTasks } from '../domain
 import type { Item } from '../domain/types'
 
 type Tab = 'mine' | 'shared'
-const TAB_KEY = 'blossom.homeTab'
+const TAB_KEY = 'ellist.homeTab'
 const TODO_LIST_ID = '00000000-0000-4000-8000-000000000002'
 const OFFLINE_MSG = "You're offline. New lists need a connection."
 

@@ -7,11 +7,11 @@ import { v4 as uuidv4 } from 'uuid'
 import { todayLocal } from '../domain/dates'
 import { nextDueDate, nextOccurrenceId } from '../domain/recurrence'
 import type { Item, Repeat, RepeatAssign } from '../domain/types'
-import { db as defaultDb, type BlossomDB } from './db'
+import { db as defaultDb, type ElListDB } from './db'
 import type { ItemRpc } from './server'
 
 export interface MutationOptions {
-  db?: BlossomDB
+  db?: ElListDB
 }
 
 export type ItemPatch = Partial<Pick<Item, 'text' | 'assignee_id' | 'due_date' | 'repeat' | 'repeat_assign' | 'note'>>
@@ -46,7 +46,7 @@ function clocks(fields: readonly string[], ts: string): Record<string, string> {
 }
 
 interface Tx {
-  db: BlossomDB
+  db: ElListDB
   userId: string
   /** ISO timestamp of this mutation: the local timestamps and p_client_ts. */
   now: string

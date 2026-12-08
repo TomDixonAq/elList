@@ -1,8 +1,8 @@
-# Blossom (Shared Lists App): Implementation Plan
+# elList (Shared Lists App): Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a phone-first, installable, local-first web app that lets two people share lists and tasks. It uses private lists, assignment, due dates, repeating chores, and a cherry blossom theme, with Supabase as the backend.
+**Goal:** Build a phone-first, installable, local-first web app that lets two people share lists and tasks. It uses private lists, assignment, due dates, repeating chores, and an autumn "Rust and spice" theme, with Supabase as the backend.
 
 **Architecture:**
 - **All writes go through Postgres functions (RPCs).** These functions:
@@ -41,7 +41,7 @@
   - An unassigned task is shown as **"Anyone"**.
   - The tabs are labelled **"Mine"** and **"Shared"**.
 - UK English and UK date formats: "Mon 7 Dec", and "Monday 7 December" in the greeting.
-- Light theme is "Blush & petals", with accent `#e46b8a`. Dark theme is "Night sakura", with accent `#ff8fb1`. The app follows `prefers-color-scheme`.
+- The theme is "Rust and spice": light accent `#a8382a`, dark accent `#e0705a`. The app follows `prefers-color-scheme`.
 - Repeat options are exactly: `daily`, `weekly`, `fortnightly`, `monthly`, `yearly`. A repeat needs a due date.
 - "Who gets it next time" options: `same` (the default) and `anyone`.
 - New lists are shared by default.
@@ -98,7 +98,7 @@ src/
   data/sync.ts              SyncEngine
   data/hooks.ts             React hooks over Dexie + engine status
   auth/SignIn.tsx, auth/ProfileSetup.tsx, auth/useSession.ts
-  theme/theme.css, theme/Blossoms.tsx
+  theme/theme.css, theme/Leaves.tsx
   components/Greeting.tsx, TaskRow.tsx, ListTile.tsx, QuickAdd.tsx,
              ItemSheet.tsx, ShowCompleted.tsx, OfflineBadge.tsx, Fab.tsx, Notices.tsx
   screens/Home.tsx, screens/ListScreen.tsx, screens/ListSettings.tsx
@@ -130,11 +130,11 @@ README.md
     - `tests/db/**` uses `// @vitest-environment node`
     - `setupFiles` imports `fake-indexeddb/auto` and `@testing-library/jest-dom/vitest`
   - `.gitignore` covers `node_modules`, `dist`, `.env*` except `.env.example`, and `.superpowers/`.
-- [ ] **Step 2: Write the failing smoke test.** In `tests/smoke.test.tsx`, render `<App />` and assert `screen.getByText(/Blossom/)` is present.
-- [ ] **Step 3:** Run `npm test`. Expected: FAIL, because App doesn't render "Blossom" yet.
-- [ ] **Step 4:** Make `App` render a placeholder `<h1>Blossom</h1>`. Write a `README.md` with a one-paragraph description, the `npm` commands, and a "Setup" section that Task 11 fills in.
+- [ ] **Step 2: Write the failing smoke test.** In `tests/smoke.test.tsx`, render `<App />` and assert `screen.getByText(/elList/)` is present.
+- [ ] **Step 3:** Run `npm test`. Expected: FAIL, because App doesn't render "elList" yet.
+- [ ] **Step 4:** Make `App` render a placeholder `<h1>elList</h1>`. Write a `README.md` with a one-paragraph description, the `npm` commands, and a "Setup" section that Task 11 fills in.
 - [ ] **Step 5:** Run `npm test && npm run typecheck`. Expected: PASS, with no type errors.
-- [ ] **Step 6: Commit.** Run `git add -A && git commit -m "chore: scaffold Blossom app"`. Then **ask the owner** before creating the private GitHub repo and pushing: `gh repo create blossom --private --source . --push`. The repo name is the owner's choice.
+- [ ] **Step 6: Commit.** Run `git add -A && git commit -m "chore: scaffold elList app"`. Then **ask the owner** before creating the private GitHub repo and pushing: `gh repo create elList --private --source . --push`. The repo name is the owner's choice.
 
 ---
 
@@ -402,14 +402,14 @@ it('completed option returns only completed items, newest first')
 **Interfaces:**
 - Consumes: the Task 3 and Task 4 RPC names and argument names, which must match exactly; `nextDueDate` and `nextOccurrenceId` from Task 5; `todayLocal`.
 - Produces:
-  - `db.ts`: `class BlossomDB extends Dexie` with these tables:
+  - `db.ts`: `class ElListDB extends Dexie` with these tables:
     - `profiles: 'id'`
     - `lists: 'id'`
     - `items: 'id, list_id, assignee_id'`
     - `outbox: '++seq, *itemIds'`, with rows `{ seq?, mutationId, rpc: ItemRpc, args: Record<string, unknown>, itemIds: string[], attempts: number }`. `itemIds` holds the item the mutation is for; for a `complete_item` on a repeating item it also holds `nextOccurrenceId(item)`, so the next occurrence created on the phone is protected too.
     - `meta: 'key'`, holding `lastPulledAt` and `userId`
     - `notices: '++id'`, with rows `{ id?, message: string, at: string }`
-    - Plus `export const db = new BlossomDB('blossom')`.
+    - Plus `export const db = new ElListDB('ellist')`.
   - `server.ts`:
     - `type ItemRpc = 'add_item'|'patch_item'|'complete_item'|'uncomplete_item'|'delete_item'`
     - `interface SyncServer { rpc(name: string, args: Record<string, unknown>): Promise<void>; pull(since: string|null): Promise<PullResult>; onPoke(cb: () => void): () => void }`
@@ -422,7 +422,7 @@ it('completed option returns only completed items, newest first')
     - `uncompleteItem(id: string): Promise<void>`
     - `deleteItem(id: string): Promise<void>`. Sets `deleted_at` locally.
   - `sync.ts`:
-    - `class SyncEngine { constructor(db: BlossomDB, server: SyncServer, isOnline?: () => boolean); syncNow(): Promise<void>; start(): () => void; status: { online: boolean; pending: number; syncing: boolean }; subscribe(cb: (s) => void): () => void }`
+    - `class SyncEngine { constructor(db: ElListDB, server: SyncServer, isOnline?: () => boolean); syncNow(): Promise<void>; start(): () => void; status: { online: boolean; pending: number; syncing: boolean }; subscribe(cb: (s) => void): () => void }`
 - **Sync algorithm.** `syncNow` makes one pass at a time; calls made while a pass is running are merged into it.
   1. **Push.** Go through the outbox in `seq` order:
      - On success, delete the outbox row.
@@ -449,7 +449,7 @@ it('completed option returns only completed items, newest first')
   - `calls: {name, args}[]`.
 
   Its `pull` returns whatever the test has put in `rows`.
-- [ ] **Step 2: Write the failing tests** in `tests/data/sync.test.ts`, with a fresh `BlossomDB` per test using a unique name:
+- [ ] **Step 2: Write the failing tests** in `tests/data/sync.test.ts`, with a fresh `ElListDB` per test using a unique name:
 ```ts
 it('addItem works offline and is queued', /* offline; addItem → item in db.items; outbox length 1; server.calls empty */)
 it('push sends outbox in order with mutation ids, then empties it')
@@ -527,7 +527,7 @@ it('shows profile setup when display_name is null')
 ### Task 8: Theme and Home screen (Mine and Shared tabs)
 
 **Files:**
-- Create: `src/theme/theme.css`, `src/theme/Blossoms.tsx`, `src/components/Greeting.tsx`, `TaskRow.tsx`, `ListTile.tsx`, `ShowCompleted.tsx`, `Fab.tsx`, `src/screens/Home.tsx`, `tests/screens/home.test.tsx`
+- Create: `src/theme/theme.css`, `src/theme/Leaves.tsx`, `src/components/Greeting.tsx`, `TaskRow.tsx`, `ListTile.tsx`, `ShowCompleted.tsx`, `Fab.tsx`, `src/screens/Home.tsx`, `tests/screens/home.test.tsx`
 
 **Interfaces:**
 - Consumes: the hooks from Task 7, the selectors from Task 5, and `completeItem`/`uncompleteItem` from Task 6.
@@ -537,9 +537,9 @@ it('shows profile setup when display_name is null')
   - `<ShowCompleted count expanded onToggle />`, with the label "Show completed (n)" or "Hide completed".
   - `<Fab onClick />`
 - **Theme** (CSS custom properties on `:root`, with dark mode under `@media (prefers-color-scheme: dark)`). Use the values from the mockups in `.superpowers/brainstorm/*/content/theme-directions-v3.html`:
-  - **Light:** background gradient `#fff5f7` → `#fdeef2`, ink `#3a2a30`, soft text `#a07f89`, accent `#e46b8a`, chip background `#fde0e8`, chip text `#b8405f`, lines `#f6dde4`.
-  - **Dark:** a radial background from `#4a2a5e` through `#24183a` to `#160f26`, ink `#f7e9ef`, soft text `#b9a0c4`, accent `#ff8fb1`, translucent white cards.
-  - `Blossoms.tsx` draws the five-petal SVG flowers in the top corner and a few stray petals, with `aria-hidden`.
+  - **Light:** background gradient `#f6e8dc` → `#f0dccd`, ink `#3a1c16`, soft text `#8f6457`, accent `#a8382a`, chip background `#efcfc4`, chip text `#7a2418`, lines `#ecd3c6`.
+  - **Dark:** a radial background from `#4a2530` through `#24161a` to `#160d10`, ink `#f3e1db`, soft text `#c4a39a`, accent `#e0705a`, translucent white cards.
+  - `Leaves.tsx` draws oak leaves in the top corner and a few falling leaflets, with `aria-hidden`.
 - **Home layout:**
   1. `Greeting`.
   2. Tabs labelled "Mine" and "Shared". The selected tab is stored in `localStorage`.
@@ -559,7 +559,7 @@ it('Show completed reveals ticked tasks and allows unticking')
 - [ ] **Step 2:** Run `npx vitest run tests/screens/home.test.tsx`. Expected: FAIL.
 - [ ] **Step 3:** Implement the theme, the components and Home.
 - [ ] **Step 4:** Run `npx vitest run`. Expected: PASS. Then run `npm run dev` and check Home at 375×812 in the browser pane, in both light and dark modes.
-- [ ] **Step 5: Commit.** `feat(ui): cherry blossom theme and Home dashboard`
+- [ ] **Step 5: Commit.** `feat(ui): autumn theme and Home dashboard`
 
 ---
 
@@ -620,8 +620,8 @@ it('list settings are disabled offline with the offline message')
   - `<OfflineBadge />` shows "Offline · n waiting" when offline, "Syncing…" while a sync is running, and nothing when everything is up to date.
   - `<Notices />` shows each notice as a dismissible toast: "A change couldn't be saved: <reason>". The reasons are "you no longer have access" for forbidden or not found, and "it wasn't valid" for invalid. Dismissing a notice deletes it from Dexie.
 - **PWA (vite-plugin-pwa):**
-  - Manifest values: `name: 'Blossom'`, `short_name: 'Blossom'`, `display: 'standalone'`, `theme_color: '#e46b8a'`, `background_color: '#fff5f7'`.
-  - Icons are generated from `public/icon.svg` (a single five-petal blossom) with `@vite-pwa/assets-generator`.
+  - Manifest values: `name: 'elList'`, `short_name: 'elList'`, `display: 'standalone'`, `theme_color: '#a8382a'`, `background_color: '#f3e3d6'`.
+  - Icons are generated from `public/icon.svg` (a single oak leaf) with `@vite-pwa/assets-generator`.
   - `registerType: 'autoUpdate'`, and Workbox precaches the app shell, so the app opens with no signal.
 - **Deployment:**
   - Set Vite's `base` from `process.env.BASE_PATH ?? '/'`.

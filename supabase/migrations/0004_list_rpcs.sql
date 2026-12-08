@@ -1,4 +1,4 @@
--- Blossom: list and profile RPCs (online only), and pull_changes, the single
+-- elList: list and profile RPCs (online only), and pull_changes, the single
 -- read path the local-first client syncs from.
 --
 -- Errors (same strings as 0003; the client matches them exactly):

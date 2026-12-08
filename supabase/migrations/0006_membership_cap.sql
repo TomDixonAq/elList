@@ -1,4 +1,4 @@
--- Blossom: cap membership at two people in the database itself, and keep the
+-- elList: cap membership at two people in the database itself, and keep the
 -- order of items added offline.
 --
 -- 1. handle_new_user (0001) gave every new auth user a profile, and having a
@@ -27,7 +27,7 @@ begin
     return new;
   end if;
   -- Serialise concurrent sign-ups so two of them can't both see one free slot.
-  perform pg_advisory_xact_lock(hashtext('blossom.handle_new_user'));
+  perform pg_advisory_xact_lock(hashtext('ellist.handle_new_user'));
   if (select count(*) from public.profiles) < 2 then
     insert into public.profiles (id) values (new.id);
   end if;

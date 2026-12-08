@@ -1,4 +1,4 @@
--- Blossom: access rules. Clients may only SELECT, and only what RLS allows;
+-- elList: access rules. Clients may only SELECT, and only what RLS allows;
 -- every write goes through security definer RPCs (later migrations).
 
 -- ---------------------------------------------------------------------------

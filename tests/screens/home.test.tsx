@@ -99,7 +99,7 @@ describe('Home', () => {
     const user = userEvent.setup()
     renderHome()
     await user.click(await screen.findByRole('tab', { name: 'Shared' }))
-    expect(localStorage.getItem('blossom.homeTab')).toBe('shared')
+    expect(localStorage.getItem('ellist.homeTab')).toBe('shared')
     const you = (await screen.findByText('Book boiler service')).closest('li')!
     expect(within(you).getByText('You')).toBeInTheDocument()
     expect(within(screen.getByText('Pick up prescription').closest('li')!).getByText('Alex')).toBeInTheDocument()

@@ -73,7 +73,7 @@ export class SupabaseServer implements SyncServer {
     // topic, and removeChannel is async, so a quick stop/start (React
     // StrictMode) would otherwise reuse a subscribed channel and throw.
     const channel = this.client
-      .channel(`blossom-poke-${uuidv4()}`)
+      .channel(`ellist-poke-${uuidv4()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, () => cb())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, () => cb())
       .subscribe()

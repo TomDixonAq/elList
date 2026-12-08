@@ -2,7 +2,7 @@
 // made while a pass is running are merged into one extra pass afterwards.
 
 import { liveQuery } from 'dexie'
-import type { BlossomDB, OutboxRow } from './db'
+import type { ElListDB, OutboxRow } from './db'
 import { RpcError, type PullResult, type RpcErrorKind, type SyncServer } from './server'
 
 export interface SyncStatus {
@@ -30,7 +30,7 @@ export class SyncEngine {
   private rerun = false
 
   constructor(
-    private readonly db: BlossomDB,
+    private readonly db: ElListDB,
     private readonly server: SyncServer,
     private readonly isOnline: () => boolean = defaultIsOnline,
   ) {

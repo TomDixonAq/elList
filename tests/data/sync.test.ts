@@ -1,7 +1,7 @@
 import { v4 as uuid } from 'uuid'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import itemRpcsSql from '../../supabase/migrations/0003_item_rpcs.sql?raw'
-import { BlossomDB } from '../../src/data/db'
+import { ElListDB } from '../../src/data/db'
 import { addItem, completeItem, deleteItem, patchItem, uncompleteItem } from '../../src/data/mutations'
 import { RpcError, SupabaseServer, rpcErrorFrom } from '../../src/data/server'
 import { SyncEngine } from '../../src/data/sync'
@@ -15,7 +15,7 @@ const LIST = '30000000-0000-4000-8000-000000000001'
 const A = '20000000-0000-4000-8000-000000000001'
 const B = '20000000-0000-4000-8000-000000000002'
 
-let db: BlossomDB
+let db: ElListDB
 let server: FakeServer
 let engine: SyncEngine
 let online: boolean
@@ -57,7 +57,7 @@ function list(over: Partial<List> = {}): List {
 }
 
 beforeEach(async () => {
-  db = new BlossomDB('test-' + uuid())
+  db = new ElListDB('test-' + uuid())
   await db.meta.put({ key: 'userId', value: ME })
   server = new FakeServer()
   online = true

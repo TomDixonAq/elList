@@ -1,4 +1,4 @@
--- Blossom: the two household lists, and the realtime publication.
+-- elList: the two household lists, and the realtime publication.
 
 -- Household lists (spec 5.2): no owner, always shared. The client knows these
 -- ids (the home-screen + adds to "To do").

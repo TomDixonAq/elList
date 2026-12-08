@@ -1,4 +1,4 @@
--- Blossom: item mutation RPCs. The offline client replays these, possibly more
+-- elList: item mutation RPCs. The offline client replays these, possibly more
 -- than once and from both phones, so each one is idempotent on p_mutation_id
 -- and checks permissions itself.
 --

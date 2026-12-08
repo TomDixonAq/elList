@@ -28,7 +28,7 @@ export interface Notice {
 }
 
 /** The local store. The UI renders only from here. */
-export class BlossomDB extends Dexie {
+export class ElListDB extends Dexie {
   declare profiles: Table<Profile, string>
   declare lists: Table<List, string>
   declare items: Table<Item, string>
@@ -49,4 +49,4 @@ export class BlossomDB extends Dexie {
   }
 }
 
-export const db = new BlossomDB('blossom')
+export const db = new ElListDB('ellist')
