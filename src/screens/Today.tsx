@@ -6,9 +6,9 @@ import { Icon } from '../components/Icon'
 import { TaskRow } from '../components/TaskRow'
 import { useSheets } from '../app/sheets'
 import { useToday } from '../app/useToday'
-import { useItems, useLists, useMe, useProfiles } from '../data/hooks'
+import { useStore } from '../data/hooks'
 import { bucketToday, doneToday, todayItems, type TodayView } from '../domain/today'
-import type { Item } from '../domain/types'
+import type { Item, List, Profile } from '../domain/types'
 
 const VIEW_KEY = 'ellist.todayView'
 
@@ -20,11 +20,14 @@ function readView(): TodayView {
   }
 }
 
+/** Waits for the local store, so nothing is drawn from half-loaded data. */
 export function Today() {
-  const me = useMe() ?? ''
-  const profiles = useProfiles()
-  const lists = useLists()
-  const items = useItems()
+  const store = useStore()
+  if (!store || store.me === null) return <main className="today" aria-busy="true" />
+  return <TodayLoaded me={store.me} profiles={store.profiles} lists={store.lists} items={store.items} />
+}
+
+function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Profile[]; lists: List[]; items: Item[] }) {
   const today = useToday()
   const sheets = useSheets()
   const [view, setViewState] = useState<TodayView>(readView)
@@ -92,10 +95,10 @@ export function Today() {
 
       {section('Overdue', overdue, true, true)}
       {section('Today', sections.today, false)}
-      {comingUp.length > 0 && (
+      {comingUp.length + later.length > 0 && (
         <section aria-label="Coming up">
           <h2 className="sec-head">
-            Coming up <span className="count">{comingUp.length}</span>
+            Coming up {comingUp.length > 0 && <span className="count">{comingUp.length}</span>}
           </h2>
           <ul className="card">
             {comingUp.map((i) => row(i, true))}
@@ -115,12 +118,6 @@ export function Today() {
       {empty && (
         <div className="today-empty">
           <p className="today-empty-title">{view === 'me' ? 'Nothing for you today' : 'Nothing on the shared lists today'}</p>
-          {later.length > 0 && (
-            <section aria-label="Next up">
-              <h2 className="sec-head">Next up</h2>
-              <ul className="card">{row(later[0], true)}</ul>
-            </section>
-          )}
         </div>
       )}
 

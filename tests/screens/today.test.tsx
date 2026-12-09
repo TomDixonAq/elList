@@ -192,12 +192,46 @@ describe('Today', () => {
     expect(await screen.findByRole('button', { name: 'Done today (1)' })).toBeInTheDocument()
   })
 
-  it('with nothing for me it shows a calm empty state, with the next later item', async () => {
-    await seed([item('i1', 'Far job', { assignee_id: A, due_date: addDays(30) })])
+  it('with nothing for me it shows a calm empty state', async () => {
     renderToday()
     expect(await screen.findByText('Nothing for you today')).toBeInTheDocument()
+  })
+
+  it('with only far-off items, the empty state still reaches all of them through "n later"', async () => {
+    const user = userEvent.setup()
+    await seed([
+      item('i1', 'Far job', { assignee_id: A, due_date: addDays(30) }),
+      item('i2', 'Farther job', { assignee_id: A, due_date: addDays(40) }),
+    ])
+    renderToday()
+    expect(await screen.findByText('Nothing for you today')).toBeInTheDocument()
+    expect(screen.queryByText('Far job')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '2 later' }))
     expect(screen.getByText('Far job')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Coming up' })).not.toBeInTheDocument()
+    expect(screen.getByText('Farther job')).toBeInTheDocument()
+  })
+
+  it('an item due today and one in 30 days: "1 later" reveals the far one', async () => {
+    const user = userEvent.setup()
+    await seed([
+      item('i1', 'Now job', { assignee_id: A, due_date: todayLocal() }),
+      item('i2', 'Far job', { assignee_id: A, due_date: addDays(30) }),
+    ])
+    renderToday()
+    await screen.findByText('Now job')
+    expect(screen.queryByText('Far job')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '1 later' }))
+    expect(screen.getByText('Far job')).toBeInTheDocument()
+  })
+
+  it('renders nothing like an empty state, name or "?" before the data has loaded', async () => {
+    await seed([item('i1', 'Now job', { assignee_id: A, due_date: todayLocal() })])
+    renderToday()
+    expect(screen.queryByText('Nothing for you today')).not.toBeInTheDocument()
+    expect(screen.queryByText('?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(await screen.findByText('Now job')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing for you today')).not.toBeInTheDocument()
   })
 
   it('tapping an item opens the item sheet', async () => {

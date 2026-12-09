@@ -56,6 +56,19 @@ export function useItems(): Item[] {
   return useLiveQuery(() => db.items.toArray(), [], [] as Item[])
 }
 
+/** Everything a screen needs, read in one go so it is never half loaded. undefined until it has. */
+export function useStore(): { me: string | null; profiles: Profile[]; lists: List[]; items: Item[] } | undefined {
+  return useLiveQuery(async () => {
+    const [me, profiles, lists, items] = await Promise.all([
+      db.meta.get('userId'),
+      db.profiles.toArray(),
+      db.lists.toArray(),
+      db.items.toArray(),
+    ])
+    return { me: me?.value ?? null, profiles, lists, items }
+  }, [])
+}
+
 export function useNotices(): Notice[] {
   return useLiveQuery(() => db.notices.toArray(), [], [] as Notice[])
 }
