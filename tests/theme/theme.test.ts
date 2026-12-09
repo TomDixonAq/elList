@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+
+// Vitest empties CSS imports (even ?raw), so read the file itself. Tests run from the repo root.
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, enc: 'utf8'): string }
+const css = fs.readFileSync('src/theme/theme.css', 'utf8').replace(/\r\n/g, '\n')
+
+/** The declarations of the first rule that starts a line with exactly `selector {`. */
+function rule(selector: string, within = css): string {
+  const lines = within.split('\n')
+  const i = lines.findIndex((l) => l.trimStart().startsWith(`${selector} {`))
+  expect(i, selector).toBeGreaterThan(-1)
+  const rest = lines.slice(i).join('\n')
+  const open = rest.indexOf('{')
+  return rest.slice(open + 1, rest.indexOf('}', open))
+}
+
+const darkBlock = (() => {
+  const start = css.indexOf('@media (prefers-color-scheme: dark)')
+  const open = css.indexOf('{', start)
+  let depth = 0
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === '{') depth++
+    if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i)
+  }
+  return ''
+})()
+
+function vars(decls: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const m of decls.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].trim()
+  return out
+}
+const light = vars(rule(':root'))
+const dark = { ...light, ...vars(rule(':root', darkBlock)) }
+
+function resolve(name: string, scope: Record<string, string>): string {
+  let v = scope[name]
+  for (let i = 0; i < 10 && v?.startsWith('var('); i++) v = scope[v.slice(4, -1).trim()]
+  return v
+}
+
+function luminance(hex: string): number {
+  const n = hex.replace('#', '').slice(0, 6)
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(n.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('theme', () => {
+  it('cards have an 18 px radius', () => {
+    expect(rule('.card')).toMatch(/border-radius:\s*18px/)
+  })
+
+  it('the greeting keeps clear of the leaves beside the initial button', () => {
+    expect(rule('.greeting')).toMatch(/padding-right:\s*\d+px/)
+  })
+
+  it('the selected Me | Everyone segment uses the thumb colours', () => {
+    const selected = rule('.segment[aria-checked="true"]')
+    expect(selected).toMatch(/background:\s*var\(--thumb\)/)
+    expect(selected).toMatch(/color:\s*var\(--thumb-ink\)/)
+  })
+
+  it('light: the thumb is the card colour, as before', () => {
+    expect(resolve('--thumb', light)).toBe('#FFFFFF')
+    expect(resolve('--thumb-ink', light)).toBe(light['--ink'])
+  })
+
+  it('dark: the thumb stands out from the track (3:1) and its text is readable (4.5:1)', () => {
+    const thumb = resolve('--thumb', dark)
+    expect(contrast(thumb, resolve('--track', dark))).toBeGreaterThanOrEqual(3)
+    expect(contrast(resolve('--thumb-ink', dark), thumb)).toBeGreaterThanOrEqual(4.5)
+  })
+})

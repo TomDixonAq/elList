@@ -267,7 +267,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
       <AddBar listId={list.id} listName={list.name} />
       {confirmDelete && (
         <ConfirmSheet
-          title={`Delete ${list.name}?`}
+          title={`Delete '${list.name}'?`}
           body="The list and everything on it will be deleted."
           confirmLabel="Delete list"
           onConfirm={() => void doDelete()}

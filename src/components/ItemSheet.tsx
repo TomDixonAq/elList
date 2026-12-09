@@ -426,7 +426,7 @@ function ItemSheetBody({
       {confirming && (
         <ConfirmSheet
           title={`Delete '${item.text}'?`}
-          body="It is removed from the list for both of you."
+          body={`It will be removed from ${listName}.`}
           confirmLabel="Delete"
           onConfirm={() => void remove()}
           onCancel={() => setConfirming(false)}

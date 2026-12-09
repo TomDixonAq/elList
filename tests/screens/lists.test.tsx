@@ -135,6 +135,13 @@ describe('Lists screen', () => {
     expect(await screen.findByRole('dialog', { name: 'New list' })).toBeInTheDocument()
   })
 
+  it('"New list" has a drawn plus icon, not a typed "+"', async () => {
+    renderLists()
+    const btn = await screen.findByRole('button', { name: 'New list' })
+    expect(btn.textContent).toBe('New list')
+    expect(btn.querySelector('svg')).not.toBeNull()
+  })
+
   it('tapping a list opens it', async () => {
     const user = userEvent.setup()
     renderLists()
@@ -147,7 +154,7 @@ describe('New list sheet', () => {
   const openSheet = async () => {
     const user = userEvent.setup()
     renderLists()
-    await user.click(await screen.findByRole('button', { name: '+ New list' }))
+    await user.click(await screen.findByRole('button', { name: 'New list' }))
     await screen.findByRole('dialog', { name: 'New list' })
     return user
   }

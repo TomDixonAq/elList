@@ -235,6 +235,7 @@ describe('the ⋯ menu', () => {
     await user.click(await screen.findByRole('button', { name: 'List actions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
     const dlg = within(await screen.findByRole('dialog'))
+    expect(dlg.getByRole('heading', { name: "Delete 'Gift ideas'?" })).toBeInTheDocument()
     expect(listOps.deleteList).not.toHaveBeenCalled()
     await user.click(dlg.getByRole('button', { name: 'Delete list' }))
     await waitFor(() => expect(listOps.deleteList).toHaveBeenCalledWith(MINE))

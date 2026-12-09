@@ -60,7 +60,8 @@ function ListsLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
       <header className="lists-head">
         <h1 className="title">Lists</h1>
         <button type="button" className="pill" onClick={newList}>
-          + New list
+          <Icon name="plus" size={18} />
+          New list
         </button>
       </header>
 

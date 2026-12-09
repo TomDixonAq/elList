@@ -15,6 +15,9 @@
   --danger: #A3241A;
   --leaf: #C9573A;
   --leaf2: #D98A3D;
+  /* The selected Me | Everyone segment on the track. */
+  --thumb: var(--card);
+  --thumb-ink: var(--ink);
   /* Older token names, still used by the welcome screen, cards and task rows. */
   --line: var(--edge);
   --chip: var(--accent-tint);
@@ -44,6 +47,9 @@
     --danger: #FF9A8A;
     --leaf: #E0705A;
     --leaf2: #E9A24A;
+    /* The card colour barely shows on the dark track, so the thumb takes the accent. */
+    --thumb: var(--accent);
+    --thumb-ink: var(--accent-ink);
     --accent-strong: #FFB8A6;
     --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
     --glow: drop-shadow(0 0 8px #e0705a88);
@@ -72,7 +78,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 .deco { position: absolute; pointer-events: none; filter: var(--glow); }
 
-.card { background: var(--card); border-radius: 16px; padding: 4px 12px; border: 1px solid var(--line); list-style: none; margin: 0; }
+.card { background: var(--card); border-radius: 18px; padding: 4px 12px; border: 1px solid var(--line); list-style: none; margin: 0; }
 .empty { font-size: 13px; color: var(--soft); padding: 10px 0; margin: 0; }
 
 /* A list */
@@ -158,7 +164,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .segmented { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--track); }
 .segment { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--soft); font-size: 15px; font-weight: 700; user-select: none; }
-.segment[aria-checked="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(46, 23, 18, 0.15); }
+.segment[aria-checked="true"] { background: var(--thumb); color: var(--thumb-ink); box-shadow: 0 1px 3px rgba(46, 23, 18, 0.15); }
 
 /* Toasts: one stack above the bottom bar. */
 .toasts { position: fixed; left: 12px; right: 12px; bottom: var(--toast-bottom, calc(84px + env(safe-area-inset-bottom))); z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: 456px; margin: 0 auto; }
@@ -198,7 +204,8 @@ input, textarea, select { font-size: max(16px, 1em); }
 .today { position: relative; max-width: 480px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px calc(84px + 28px + env(safe-area-inset-bottom)); min-height: 100vh; overflow: hidden; overflow: clip; }
 .today > :is(header, div, section) { position: relative; }
 .today-head { display: flex; align-items: flex-start; gap: 12px; }
-.greeting { flex: 1; min-width: 0; }
+/* Right padding keeps a long name clear of the leaves that hang beside the initial. */
+.greeting { flex: 1; min-width: 0; padding-right: 48px; }
 .hello { margin: 0; font-size: 14px; font-weight: 500; color: var(--soft); }
 .title { margin: 2px 0 0; font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .initial { flex: none; width: 44px; height: 44px; margin-top: 16px; border-radius: 50%; border: 2px solid var(--card); background: var(--accent-tint); color: var(--accent-tint-ink); font-size: 16px; font-weight: 700; display: grid; place-items: center; padding: 0; box-shadow: 0 2px 6px rgba(46, 23, 18, 0.15); }
@@ -221,7 +228,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .lists-screen { position: relative; max-width: 480px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px calc(84px + 28px + env(safe-area-inset-bottom)); min-height: 100vh; }
 .lists-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lists-head .title { margin: 0; }
-.pill { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 700; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 700; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tile-big { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 120px; padding: 16px; border-radius: 20px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); text-align: left; }
 .tile-big.filled { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }

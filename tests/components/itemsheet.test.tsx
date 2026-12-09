@@ -395,6 +395,7 @@ describe('ItemSheet', () => {
     const onClose = renderSheet('i1')
     await user.click((await dialog()).getByRole('button', { name: 'Delete' }))
     const confirm = within(await screen.findByRole('dialog', { name: /Delete/ }))
+    expect(confirm.getByText('It will be removed from House jobs.')).toBeInTheDocument()
     expect((await stored('i1')).deleted_at).toBeNull()
     await user.click(confirm.getByRole('button', { name: 'Delete' }))
     await waitFor(async () => expect((await stored('i1')).deleted_at).not.toBeNull())

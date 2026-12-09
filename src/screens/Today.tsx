@@ -46,8 +46,12 @@ function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
   const name = profiles.find((p) => p.id === me)?.display_name?.trim() ?? ''
   const sections = bucketToday(todayItems(view, items, lists, me), today)
   const done = doneToday(view, items, lists, me, today)
-  const { overdue, comingUp, later } = sections
-  const empty = overdue.length + sections.today.length + comingUp.length + sections.anyTime.length === 0
+  const { overdue } = sections
+  const empty = overdue.length + sections.today.length + sections.comingUp.length + sections.anyTime.length === 0
+  // With nothing else for me, the next item ahead shows straight away rather than behind "n later".
+  const promote = empty && view === 'me' && sections.later.length > 0
+  const comingUp = promote ? sections.later.slice(0, 1) : sections.comingUp
+  const later = promote ? sections.later.slice(1) : sections.later
 
   const row = (item: Item, showDate: boolean, key = item.id) => (
     <TaskRow
@@ -93,6 +97,12 @@ function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
       </div>
       {view === 'everyone' && <p className="today-note">Jobs on shared lists, for both of you. Private lists stay out.</p>}
 
+      {empty && (
+        <div className="today-empty">
+          <p className="today-empty-title">{view === 'me' ? 'Nothing for you today' : 'Nothing for either of you today'}</p>
+        </div>
+      )}
+
       {section('Overdue', overdue, true, true)}
       {section('Today', sections.today, false)}
       {comingUp.length + later.length > 0 && (
@@ -114,12 +124,6 @@ function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
         </section>
       )}
       {section('Any time', sections.anyTime, false)}
-
-      {empty && (
-        <div className="today-empty">
-          <p className="today-empty-title">{view === 'me' ? 'Nothing for you today' : 'Nothing on the shared lists today'}</p>
-        </div>
-      )}
 
       {done.length > 0 && (
         <section aria-label="Done today">

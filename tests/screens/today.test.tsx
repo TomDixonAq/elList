@@ -197,7 +197,7 @@ describe('Today', () => {
     expect(await screen.findByText('Nothing for you today')).toBeInTheDocument()
   })
 
-  it('with only far-off items, the empty state still reaches all of them through "n later"', async () => {
+  it('with only far-off items, the empty state shows the next one and reaches the rest through "n later"', async () => {
     const user = userEvent.setup()
     await seed([
       item('i1', 'Far job', { assignee_id: A, due_date: addDays(30) }),
@@ -205,10 +205,18 @@ describe('Today', () => {
     ])
     renderToday()
     expect(await screen.findByText('Nothing for you today')).toBeInTheDocument()
-    expect(screen.queryByText('Far job')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '2 later' }))
     expect(screen.getByText('Far job')).toBeInTheDocument()
+    expect(screen.queryByText('Farther job')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '1 later' }))
     expect(screen.getByText('Farther job')).toBeInTheDocument()
+    expect(screen.getAllByText('Far job')).toHaveLength(1)
+  })
+
+  it('Everyone with nothing says "Nothing for either of you today"', async () => {
+    const user = userEvent.setup()
+    renderToday()
+    await user.click(await screen.findByRole('radio', { name: 'Everyone' }))
+    expect(screen.getByText('Nothing for either of you today')).toBeInTheDocument()
   })
 
   it('an item due today and one in 30 days: "1 later" reveals the far one', async () => {
