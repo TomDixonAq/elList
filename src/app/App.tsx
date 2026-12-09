@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { getEngine, startEngine, useMe } from '../data/hooks'
@@ -7,11 +7,14 @@ import { useSession, clearLocalData } from '../auth/useSession'
 import { SignIn } from '../auth/SignIn'
 import { ProfileSetup } from '../auth/ProfileSetup'
 import { WelcomeScreen } from '../auth/WelcomeScreen'
-import { Home } from '../screens/Home'
+import { Today } from '../screens/Today'
 import { ListScreen } from '../screens/ListScreen'
 import { ListSettings } from '../screens/ListSettings'
 import { OfflineBadge } from '../components/OfflineBadge'
 import { Toasts } from '../components/Toasts'
+import { BottomBar } from '../components/BottomBar'
+import { SheetHost } from './SheetHost'
+import { useClearSheetOnLoad } from './sheets'
 
 export function App() {
   const { userId, loading } = useSession()
@@ -84,15 +87,29 @@ function Signed({ userId }: { userId: string }) {
 
   return (
     <HashRouter>
+      <Shell />
+    </HashRouter>
+  )
+}
+
+/** Inside the router: routes, the bottom bar (top-level screens only), sheets and toasts. */
+export function Shell() {
+  useClearSheetOnLoad()
+  const { pathname } = useLocation()
+  const bar = pathname === '/' || pathname === '/lists'
+  return (
+    <div className="shell" data-bar={bar}>
       <OfflineBadge />
-      <Toasts />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Today />} />
         <Route path="/list/:id" element={<ListScreen />} />
         <Route path="/list/:id/settings" element={<ListSettings />} />
-        {/* Magic-link tokens arrive in the hash; land on Home once the session is picked up. */}
+        {/* Magic-link tokens arrive in the hash; land on Today once the session is picked up. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </HashRouter>
+      {bar && <BottomBar />}
+      <SheetHost />
+      <Toasts />
+    </div>
   )
 }

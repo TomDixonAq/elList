@@ -170,21 +170,21 @@ describe('signed in', () => {
     expect(engine.start).toHaveBeenCalled()
   })
 
-  it('shows Home when the profile has a name, even if the first sync fails offline', async () => {
+  it('shows Today when the profile has a name, even if the first sync fails offline', async () => {
     auth.getSession.mockResolvedValue({ data: { session } })
     engine.syncNow.mockRejectedValue(new Error('offline'))
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
   })
 
-  it('shows Home from the local profile while the first sync is still pending', async () => {
+  it('shows Today from the local profile while the first sync is still pending', async () => {
     auth.getSession.mockResolvedValue({ data: { session } })
     engine.syncNow.mockReturnValue(new Promise(() => {}))
     await db.meta.put({ key: 'userId', value: 'u1' })
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
     expect(engine.start).toHaveBeenCalled()
   })
 
@@ -199,26 +199,26 @@ describe('signed in', () => {
       await db.profiles.put({ id: 'u1', display_name: 'Sam' })
       finish()
     })
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
   })
 
-  it('lands on Home when the URL hash carries a magic-link token', async () => {
+  it('lands on Today when the URL hash carries a magic-link token', async () => {
     window.location.hash = '#access_token=x&type=magiclink'
     auth.getSession.mockResolvedValue({ data: { session } })
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
   })
 
   it('returns to sign-in and stops the engine when the session ends', async () => {
     auth.getSession.mockResolvedValue({ data: { session } })
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     render(<App />)
-    await screen.findByRole('heading', { name: 'Home' })
+    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })
     const cb = auth.onAuthStateChange.mock.calls[0][0]
     await act(async () => cb('SIGNED_OUT', null))
     await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).not.toBeInTheDocument()
     expect(stopFn).toHaveBeenCalled()
   })
 
@@ -283,7 +283,7 @@ describe('signOut', () => {
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   })
 
-  it('returns to sign-in from Home when signing out offline', async () => {
+  it('returns to sign-in from Today when signing out offline', async () => {
     setOnLine(false)
     auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } })
     // Offline the revoke request fails; no SIGNED_OUT event reaches the app.
@@ -292,6 +292,7 @@ describe('signOut', () => {
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     const user = userEvent.setup()
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'You: settings and sign out' }))
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
     expect(await totalRows()).toBe(0)
@@ -304,6 +305,7 @@ describe('signOut', () => {
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
     const user = userEvent.setup()
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'You: settings and sign out' }))
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
@@ -374,20 +376,20 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     await db.profiles.put({ id: 'u1', display_name: 'Sam' })
   }
 
-  it('shows Home for the stored user when offline', async () => {
+  it('shows Today for the stored user when offline', async () => {
     setOnLine(false)
     expiredOffline()
     await storedUser()
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
     expect(engine.start).toHaveBeenCalled()
   })
 
-  it('shows Home for the stored user when the refresh failed on the network while "online"', async () => {
+  it('shows Today for the stored user when the refresh failed on the network while "online"', async () => {
     expiredOffline()
     await storedUser()
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
   })
 
   it('shows sign-in when offline with no stored user', async () => {
@@ -407,7 +409,7 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     await storedUser()
     render(<App />)
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).not.toBeInTheDocument()
   })
 
   it('shows sign-in when online and the session is simply gone', async () => {
@@ -422,10 +424,10 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     expiredOffline()
     await storedUser()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Home' })
+    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })
     engine.syncNow.mockClear()
     await act(async () => authCallback()('TOKEN_REFRESHED', { user: { id: 'u1' } }))
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
     expect(engine.syncNow).toHaveBeenCalled()
   })
 
@@ -434,7 +436,7 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     expiredOffline()
     await storedUser()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Home' })
+    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })
     await act(async () => authCallback()('SIGNED_OUT', null))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
@@ -444,7 +446,7 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     expiredOffline()
     await storedUser()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Home' })
+    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })
     setOnLine(true)
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
     await act(async () => {
@@ -453,12 +455,12 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
 
-  it('back online, a refresh that still fails on the network stays on Home', async () => {
+  it('back online, a refresh that still fails on the network stays on Today', async () => {
     setOnLine(false)
     expiredOffline()
     await storedUser()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Home' })
+    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })
     setOnLine(true)
     await act(async () => {
       window.dispatchEvent(new Event('online'))
@@ -467,6 +469,6 @@ describe('offline cold start (expired access token, refresh cannot reach the ser
       await Promise.resolve()
     })
     expect(auth.getSession).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening), Sam$/ })).toBeInTheDocument()
   })
 })

@@ -1,11 +1,11 @@
 import { greeting } from '../domain/dates'
 
-export function Greeting({ now = new Date() }: { now?: Date }) {
+export function Greeting({ name, now = new Date() }: { name: string; now?: Date }) {
   const { hello, date } = greeting(now)
   return (
-    <header>
+    <div className="greeting">
       <p className="hello">{date}</p>
-      <div className="title">{hello}</div>
-    </header>
+      <h1 className="title">{name ? `${hello}, ${name}` : hello}</h1>
+    </div>
   )
 }
