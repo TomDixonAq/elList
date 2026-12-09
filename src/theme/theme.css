@@ -183,6 +183,14 @@ input, textarea, select { font-size: max(16px, 1em); }
 .msheet-actions { display: flex; flex-direction: column; gap: 10px; }
 .msheet-actions .btn { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; user-select: none; }
 .msheet-actions .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--card); }
+.msheet-field { display: flex; flex-direction: column; gap: 8px; }
+.msheet-field label { font-size: 14px; font-weight: 700; }
+.msheet-field input { font: inherit; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); }
+.msheet-field input:disabled { opacity: 0.55; }
+.msheet-hint { margin: 0; font-size: 13px; color: var(--soft); }
+.msheet-field .btn { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; }
+.msheet-field .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.msheet-field .btn:disabled { opacity: 0.5; }
 @keyframes msheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .msheet { outline: none; animation: none; } }
 

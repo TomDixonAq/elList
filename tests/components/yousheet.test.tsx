@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { SyncEngine } from '../../src/data/sync'
+
+vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
+const listOps = vi.hoisted(() => ({ updateProfile: vi.fn() }))
+vi.mock('../../src/data/listOps', () => listOps)
+const session = vi.hoisted(() => ({ signOut: vi.fn() }))
+vi.mock('../../src/auth/useSession', () => session)
+
+import { db } from '../../src/data/db'
+import { setEngineForTests } from '../../src/data/hooks'
+import { YouSheet } from '../../src/components/YouSheet'
+
+const ME = 'aaaaaaaa-0000-4000-8000-000000000001'
+
+const engine = {
+  syncNow: vi.fn(),
+  idle: vi.fn(),
+  start: vi.fn(),
+  status: { online: true, pending: 0, syncing: false },
+  subscribe: vi.fn(),
+}
+
+function setOnLine(value: boolean) {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)
+}
+
+async function addOutbox(n: number) {
+  for (let i = 0; i < n; i++) {
+    await db.outbox.add({ mutationId: `m${i}`, rpc: 'add_item', args: {}, itemIds: [], attempts: 0 })
+  }
+}
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  await Promise.all(db.tables.map((t) => t.clear()))
+  await db.meta.put({ key: 'userId', value: ME })
+  await db.profiles.put({ id: ME, display_name: 'Tom' })
+  engine.subscribe.mockReturnValue(() => {})
+  engine.status = { online: true, pending: 0, syncing: false }
+  setEngineForTests(engine as unknown as SyncEngine)
+  setOnLine(true)
+  listOps.updateProfile.mockResolvedValue(undefined)
+  session.signOut.mockResolvedValue(true)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  setEngineForTests(null)
+})
+
+describe('YouSheet', () => {
+  it('shows my display name in an editable field', async () => {
+    render(<YouSheet onClose={() => {}} />)
+    const field = await screen.findByLabelText('Your name')
+    await waitFor(() => expect(field).toHaveValue('Tom'))
+    expect(field).toBeEnabled()
+  })
+
+  it('saving a new name calls updateProfile online', async () => {
+    const user = userEvent.setup()
+    render(<YouSheet onClose={() => {}} />)
+    const field = await screen.findByLabelText('Your name')
+    await waitFor(() => expect(field).toHaveValue('Tom'))
+    await user.clear(field)
+    await user.type(field, 'Thomas')
+    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(listOps.updateProfile).toHaveBeenCalledWith('Thomas')
+  })
+
+  it('offline the name field is disabled with "Needs a connection"', async () => {
+    setOnLine(false)
+    render(<YouSheet onClose={() => {}} />)
+    expect(await screen.findByLabelText('Your name')).toBeDisabled()
+    expect(screen.getByText('Needs a connection')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save name' })).toBeDisabled()
+  })
+
+  it('Sign out with nothing waiting calls signOut({ force: true })', async () => {
+    const onClose = vi.fn()
+    render(<YouSheet onClose={onClose} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(session.signOut).toHaveBeenCalledWith({ force: true })
+    expect(screen.queryByText(/haven't synced/)).not.toBeInTheDocument()
+  })
+
+  it('Sign out with 2 changes waiting asks in a confirm sheet first and signs out on confirm', async () => {
+    await addOutbox(2)
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText("2 changes haven't synced yet and will be lost.")).toBeInTheDocument()
+    expect(session.signOut).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out anyway' }))
+    expect(session.signOut).toHaveBeenCalledWith({ force: true })
+  })
+
+  it('Cancel in the confirm sheet does nothing', async () => {
+    await addOutbox(2)
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await screen.findByText("2 changes haven't synced yet and will be lost.")
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText(/haven't synced/)).not.toBeInTheDocument()
+    expect(session.signOut).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'You' })).toBeInTheDocument()
+  })
+})

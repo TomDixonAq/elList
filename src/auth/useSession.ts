@@ -125,10 +125,11 @@ export async function clearLocalData(): Promise<void> {
  * Signs this device out and wipes the local database. Unsynced changes would
  * be lost, so it asks first; returns false if the user cancelled. Works
  * offline: the 'local' scope drops the session before any request is made.
+ * With `force` the caller has already asked, so the browser dialog is skipped.
  */
-export async function signOut(): Promise<boolean> {
+export async function signOut(opts: { force?: boolean } = {}): Promise<boolean> {
   const pending = await db.outbox.count()
-  if (pending > 0 && !window.confirm(`${pending} change(s) haven't synced yet and will be lost. Sign out anyway?`)) {
+  if (!opts.force && pending > 0 && !window.confirm(`${pending} change(s) haven't synced yet and will be lost. Sign out anyway?`)) {
     return false
   }
   for (const cb of signedOutListeners) cb()

@@ -267,6 +267,15 @@ describe('signOut', () => {
     expect(await totalRows()).toBe(before)
   })
 
+  it('signOut({ force: true }) does not ask even with unsynced changes', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    await fillAllTables()
+    expect(await signOut({ force: true })).toBe(true)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(await totalRows()).toBe(0)
+  })
+
   it('does not ask when everything has synced', async () => {
     const confirm = vi.spyOn(window, 'confirm')
     expect(await signOut()).toBe(true)
