@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SyncEngine } from '../../src/data/sync'
 
@@ -105,5 +105,33 @@ describe('YouSheet', () => {
     expect(screen.queryByText(/haven't synced/)).not.toBeInTheDocument()
     expect(session.signOut).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: 'You' })).toBeInTheDocument()
+  })
+
+  it('Sign out tapped before any live count has loaded still asks when changes are waiting', async () => {
+    await addOutbox(2)
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText("2 changes haven't synced yet and will be lost.")).toBeInTheDocument()
+    expect(session.signOut).not.toHaveBeenCalled()
+  })
+
+  it('a second tap while signing out does not call signOut twice', async () => {
+    let finish: (v: boolean) => void = () => {}
+    session.signOut.mockReturnValue(new Promise<boolean>((r) => { finish = r }))
+    render(<YouSheet onClose={() => {}} />)
+    const button = await screen.findByRole('button', { name: 'Sign out' })
+    await userEvent.click(button)
+    await userEvent.click(button)
+    expect(session.signOut).toHaveBeenCalledTimes(1)
+    await act(async () => finish(true))
+  })
+
+  it('shows an error and allows a retry when signing out fails', async () => {
+    session.signOut.mockRejectedValueOnce(new Error('boom'))
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(session.signOut).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { useMe, useProfiles, useSyncStatus } from '../data/hooks'
 import { updateProfile } from '../data/listOps'
@@ -12,13 +11,14 @@ export function YouSheet({ onClose }: { onClose(): void }) {
   const me = useMe()
   const profiles = useProfiles()
   const status = useSyncStatus()
-  const pending = useLiveQuery(() => db.outbox.count(), [], 0) ?? 0
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || !status.online
   const current = profiles.find((p) => p.id === me)?.display_name ?? ''
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  // Counted when Sign out is tapped (not from a live query that starts at 0).
+  const [waiting, setWaiting] = useState<number | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
 
   const name = draft ?? current
   const trimmed = name.trim()
@@ -37,8 +37,24 @@ export function YouSheet({ onClose }: { onClose(): void }) {
     }
   }
 
-  const doSignOut = () => {
-    void signOut({ force: true })
+  const doSignOut = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    setWaiting(null)
+    setError(null)
+    try {
+      await signOut({ force: true })
+    } catch {
+      setSigningOut(false)
+      setError("Couldn't sign out. Try again.")
+    }
+  }
+
+  const askSignOut = async () => {
+    if (signingOut) return
+    const n = await db.outbox.count()
+    if (n > 0) setWaiting(n)
+    else void doSignOut()
   }
 
   return (
@@ -67,18 +83,18 @@ export function YouSheet({ onClose }: { onClose(): void }) {
           </button>
         </form>
         <div className="msheet-actions">
-          <button type="button" className="btn danger" onClick={() => (pending > 0 ? setConfirming(true) : doSignOut())}>
+          <button type="button" className="btn danger" disabled={signingOut} onClick={() => void askSignOut()}>
             Sign out
           </button>
         </div>
       </Sheet>
-      {confirming && (
+      {waiting !== null && (
         <ConfirmSheet
           title="Sign out?"
-          body={pending === 1 ? "1 change hasn't synced yet and will be lost." : `${pending} changes haven't synced yet and will be lost.`}
+          body={waiting === 1 ? "1 change hasn't synced yet and will be lost." : `${waiting} changes haven't synced yet and will be lost.`}
           confirmLabel="Sign out anyway"
-          onConfirm={doSignOut}
-          onCancel={() => setConfirming(false)}
+          onConfirm={() => void doSignOut()}
+          onCancel={() => setWaiting(null)}
         />
       )}
     </>
