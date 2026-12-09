@@ -4,6 +4,7 @@ import { Greeting } from '../components/Greeting'
 import { Segmented } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { TaskRow } from '../components/TaskRow'
+import { ListsStrip } from '../components/ListsStrip'
 import { useSheets } from '../app/sheets'
 import { useToday } from '../app/useToday'
 import { useStore } from '../data/hooks'
@@ -96,6 +97,8 @@ function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
         />
       </div>
       {view === 'everyone' && <p className="today-note">Jobs on shared lists, for both of you. Private lists stay out.</p>}
+
+      <ListsStrip me={me} profiles={profiles} lists={lists} items={items} today={today} />
 
       {empty && (
         <div className="today-empty">

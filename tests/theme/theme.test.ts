@@ -96,4 +96,12 @@ describe('theme', () => {
     expect(alpha(light['--scrim'])).toBeGreaterThanOrEqual(0.55)
     expect(alpha(dark['--scrim'])).toBeGreaterThanOrEqual(0.6)
   })
+
+  it('strip tiles keep a fixed width and long names stop at two lines', () => {
+    expect(rule('.strip-tile')).toMatch(/width:\s*132px/)
+    expect(rule('.strip > li')).toMatch(/flex:\s*none/)
+    expect(rule('.strip-name')).toMatch(/-webkit-line-clamp:\s*2/)
+    expect(rule('.strip-name')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(rule('.strip')).toMatch(/overflow-x:\s*auto/)
+  })
 })

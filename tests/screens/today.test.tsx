@@ -115,7 +115,7 @@ describe('Today', () => {
     ])
     renderToday()
     await screen.findByText('Now job')
-    expect(headings()).toEqual(['Overdue 2', 'Today 1', 'Coming up 1', 'Any time 1'])
+    expect(headings()).toEqual(['Lists', 'Overdue 2', 'Today 1', 'Coming up 1', 'Any time 1'])
     expect(within(screen.getByRole('region', { name: 'Overdue' })).getByText('Yesterday')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Overdue' })).getByText('2 days late')).toBeInTheDocument()
   })
@@ -124,7 +124,7 @@ describe('Today', () => {
     await seed([item('i1', 'Now job', { assignee_id: A, due_date: todayLocal() })])
     renderToday()
     await screen.findByText('Now job')
-    expect(headings()).toEqual(['Today 1'])
+    expect(headings()).toEqual(['Lists', 'Today 1'])
   })
 
   it('Everyone shows the explanation line and leaves out my private-list items', async () => {
@@ -147,8 +147,9 @@ describe('Today', () => {
     const user = userEvent.setup()
     await seed([item('i1', 'Pick up parcel', { assignee_id: A, list_id: HIDDEN, due_date: todayLocal() })])
     renderToday()
-    expect((await screen.findByText('Pick up parcel')).closest('li')).toHaveTextContent('From Alex')
-    expect(screen.queryByText('To do')).not.toBeInTheDocument()
+    const row = (await screen.findByText('Pick up parcel')).closest('li') as HTMLElement
+    expect(row).toHaveTextContent('From Alex')
+    expect(row).not.toHaveTextContent('To do')
     await user.click(screen.getByRole('radio', { name: 'Everyone' }))
     expect(screen.getByText('Pick up parcel').closest('li')).toHaveTextContent('From Alex')
   })
@@ -266,12 +267,12 @@ describe('Today', () => {
     await seed([item('i1', 'Bins out', { assignee_id: A, due_date: '2026-06-10' })])
     renderToday()
     await screen.findByText('Bins out')
-    expect(headings()).toEqual(['Today 1'])
+    expect(headings()).toEqual(['Lists', 'Today 1'])
     vi.setSystemTime(new Date(2026, 5, 11, 8, 0, 0))
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    expect(headings()).toEqual(['Overdue 1'])
+    expect(headings()).toEqual(['Lists', 'Overdue 1'])
     expect(screen.getByText('Yesterday')).toBeInTheDocument()
   })
 })
@@ -299,5 +300,65 @@ describe('Bottom bar', () => {
     expect(screen.getByRole('link', { name: 'Lists' })).not.toHaveAttribute('aria-current')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByTestId('loc')).toHaveTextContent('"sheet":"add"')
+  })
+})
+
+describe('lists strip', () => {
+  const SHOP = '00000000-0000-4000-8000-000000000001'
+  beforeEach(async () => {
+    await db.lists.bulkPut([
+      list(SHOP, 'Shopping', { is_household: true }),
+      list('l-garden', 'Garden', { owner_id: B, is_shared: true }),
+    ])
+    await seed([item('milk', 'Milk', { list_id: SHOP }), item('late', 'Bins out', { due_date: addDays(-1) })])
+  })
+
+  const strip = async () => screen.findByRole('region', { name: 'Lists' })
+
+  it('sits above the sections, with every list in order and a New list tile at the end', async () => {
+    renderToday()
+    const region = await strip()
+    expect(headings()[0]).toBe('Lists')
+    const names = within(region).getAllByRole('button').map((b) => b.textContent)
+    expect(names[0]).toBe('See all')
+    expect(within(region).getAllByRole('listitem').map((li) => li.querySelector('.strip-name')?.textContent)).toEqual(['Shopping', 'To do', 'Gift ideas', 'Garden', 'New list'])
+    expect(within(region).queryByText('Surprise')).toBeNull()
+  })
+
+  it('tiles show their counts; the partner’s lists are named for them; private lists show a lock', async () => {
+    renderToday()
+    const region = await strip()
+    expect(within(region).getByRole('button', { name: /Shopping/ })).toHaveTextContent('1 to get')
+    expect(within(region).getByRole('button', { name: /To do/ })).toHaveTextContent('1 open · 1 overdue')
+    expect(within(region).getByRole('button', { name: /Garden/ })).toHaveTextContent("Alex's · 0 open")
+    expect(within(within(region).getByRole('button', { name: /Gift ideas/ })).getByRole('img', { name: 'Private' })).toBeInTheDocument()
+  })
+
+  it('a tile opens its list with Today as the way back', async () => {
+    renderToday()
+    await userEvent.click(within(await strip()).getByRole('button', { name: /Garden/ }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/list/l-garden|{"from":"today"}')
+  })
+
+  it('See all opens the Lists tab', async () => {
+    renderToday()
+    await userEvent.click(within(await strip()).getByRole('button', { name: 'See all' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/lists|')
+  })
+
+  it('New list opens the New list sheet', async () => {
+    renderToday()
+    await userEvent.click(within(await strip()).getByRole('button', { name: 'New list' }))
+    expect(await screen.findByRole('dialog', { name: 'New list' })).toBeInTheDocument()
+  })
+
+  it('shows in Everyone too, and above the empty state on a quiet day', async () => {
+    await db.items.clear()
+    renderToday()
+    await strip()
+    const quiet = screen.getByText('Nothing for you today')
+    expect(screen.getByRole('region', { name: 'Lists' }).compareDocumentPosition(quiet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: 'Everyone' }))
+    expect(screen.getByRole('region', { name: 'Lists' })).toBeInTheDocument()
   })
 })
