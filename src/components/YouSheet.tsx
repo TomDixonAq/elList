@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react'
 import { db } from '../data/db'
-import { useMe, useProfiles, useSyncStatus } from '../data/hooks'
+import { useMe, useProfiles } from '../data/hooks'
 import { updateProfile } from '../data/listOps'
 import { signOut } from '../auth/useSession'
 import { Sheet } from './Sheet'
 import { ConfirmSheet } from './ConfirmSheet'
+import { useOffline } from './useOffline'
 
 /** Your display name (online only) and Sign out. Waiting changes are confirmed in a sheet, not the browser dialog. */
 export function YouSheet({ onClose }: { onClose(): void }) {
   const me = useMe()
   const profiles = useProfiles()
-  const status = useSyncStatus()
-  const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || !status.online
+  const offline = useOffline()
   const current = profiles.find((p) => p.id === me)?.display_name ?? ''
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)

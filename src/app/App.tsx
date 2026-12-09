@@ -8,6 +8,7 @@ import { SignIn } from '../auth/SignIn'
 import { ProfileSetup } from '../auth/ProfileSetup'
 import { WelcomeScreen } from '../auth/WelcomeScreen'
 import { Today } from '../screens/Today'
+import { Lists } from '../screens/Lists'
 import { ListScreen } from '../screens/ListScreen'
 import { ListSettings } from '../screens/ListSettings'
 import { OfflineBadge } from '../components/OfflineBadge'
@@ -102,6 +103,7 @@ export function Shell() {
       <OfflineBadge />
       <Routes>
         <Route path="/" element={<Today />} />
+        <Route path="/lists" element={<Lists />} />
         <Route path="/list/:id" element={<ListScreen />} />
         <Route path="/list/:id/settings" element={<ListSettings />} />
         {/* Magic-link tokens arrive in the hash; land on Today once the session is picked up. */}
