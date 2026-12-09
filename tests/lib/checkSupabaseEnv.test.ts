@@ -33,8 +33,13 @@ describe('checkSupabaseEnv', () => {
     expect(errors[1]).toMatch(/VITE_SUPABASE_ANON_KEY .*only the value after the =/)
   })
 
-  it('rejects values wrapped in quotes or spaces', () => {
-    expect(check(`"${URL_OK}"`, ` ${PUBLISHABLE}`)).toHaveLength(2)
+  it('accepts stray spaces or line breaks around a value (the app trims them)', () => {
+    expect(check(`${URL_OK}\n`, ` ${PUBLISHABLE} \r\n`)).toEqual([])
+  })
+
+  it('names the problem when a value has quotes or an inner space', () => {
+    expect(check(`"${URL_OK}"`, PUBLISHABLE)[0]).toMatch(/VITE_SUPABASE_URL contains quotes/)
+    expect(check(URL_OK, 'sb_publishable_abc def')[0]).toMatch(/VITE_SUPABASE_ANON_KEY contains a space or line break inside it/)
   })
 
   it('rejects a URL that is not http(s)', () => {

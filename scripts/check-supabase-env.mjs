@@ -17,14 +17,16 @@ function jwtRole(key) {
 /** @returns {string[]} one message per problem; empty when both values look right */
 export function checkSupabaseEnv(env) {
   const errors = []
-  const url = env.VITE_SUPABASE_URL
-  const key = env.VITE_SUPABASE_ANON_KEY
+  // Stray spaces or line breaks around a value are a common copy slip; the
+  // app trims them (src/lib/supabase.ts), so only what is inside counts.
+  const url = env.VITE_SUPABASE_URL?.trim()
+  const key = env.VITE_SUPABASE_ANON_KEY?.trim()
   const shape = (name, value) => {
     if (!value) return `${name} is empty or missing.`
     if (/^[A-Z_]+=/.test(value))
       return `${name} looks like a whole line (NAME=value). Paste only the value after the =.`
-    if (value !== value.trim() || /["'\s]/.test(value))
-      return `${name} contains spaces, quotes or line breaks. Paste only the bare value.`
+    if (/["'`]/.test(value)) return `${name} contains quotes. Paste only the bare value.`
+    if (/\s/.test(value)) return `${name} contains a space or line break inside it. Paste only the bare value.`
     return null
   }
 
