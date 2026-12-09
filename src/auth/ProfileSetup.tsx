@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { updateProfile } from '../data/listOps'
+import { WelcomeScreen } from './WelcomeScreen'
 
 export function ProfileSetup() {
   const [name, setName] = useState('')
@@ -29,17 +30,17 @@ export function ProfileSetup() {
   }
 
   return (
-    <main>
+    <WelcomeScreen tagline="Nearly there.">
       <form onSubmit={submit}>
         <label>
           What should we call you?
           <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           Continue
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
-    </main>
+    </WelcomeScreen>
   )
 }

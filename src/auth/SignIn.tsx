@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { WelcomeScreen } from './WelcomeScreen'
 
 const NOT_SET_UP = "That email isn't set up for this app."
 const WRONG_CODE = "That code didn't work. Check it and try again."
@@ -60,8 +61,7 @@ export function SignIn() {
   }
 
   return (
-    <main>
-      <h1>elList</h1>
+    <WelcomeScreen tagline="Shared lists for the two of you.">
       {sent ? (
         <form onSubmit={verify}>
           <p>Check your email. Tap the link, or type the 6-digit code here</p>
@@ -75,11 +75,12 @@ export function SignIn() {
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
-          <button type="submit" disabled={busy || code.trim().length === 0}>
+          <button type="submit" className="primary" disabled={busy || code.trim().length === 0}>
             Sign in
           </button>
           <button
             type="button"
+            className="link"
             onClick={() => {
               setSent(false)
               setCode('')
@@ -95,12 +96,12 @@ export function SignIn() {
             Email
             <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="primary" disabled={busy}>
             Send code
           </button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
-    </main>
+    </WelcomeScreen>
   )
 }

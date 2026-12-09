@@ -6,6 +6,7 @@ import { getEngine, startEngine, useMe } from '../data/hooks'
 import { useSession, clearLocalData } from '../auth/useSession'
 import { SignIn } from '../auth/SignIn'
 import { ProfileSetup } from '../auth/ProfileSetup'
+import { WelcomeScreen } from '../auth/WelcomeScreen'
 import { Home } from '../screens/Home'
 import { ListScreen } from '../screens/ListScreen'
 import { ListSettings } from '../screens/ListSettings'
@@ -14,9 +15,17 @@ import { Notices } from '../components/Notices'
 
 export function App() {
   const { userId, loading } = useSession()
-  if (loading) return <p>Loading…</p>
+  if (loading) return <Loading />
   if (!userId) return <SignIn />
   return <Signed userId={userId} />
+}
+
+function Loading() {
+  return (
+    <WelcomeScreen>
+      <p className="loading">Loading…</p>
+    </WelcomeScreen>
+  )
 }
 
 function Signed({ userId }: { userId: string }) {
@@ -58,15 +67,17 @@ function Signed({ userId }: { userId: string }) {
 
   const profile = useLiveQuery(async () => (await db.profiles.get(userId)) ?? null, [userId])
 
-  if (!ready || me !== userId || profile === undefined) return <p>Loading…</p>
+  if (!ready || me !== userId || profile === undefined) return <Loading />
   if (!profile) {
     return (
-      <main>
-        <p>We couldn't load your profile. Check your connection and try again.</p>
-        <button type="button" onClick={() => getEngine().syncNow().catch(() => {})}>
-          Try again
-        </button>
-      </main>
+      <WelcomeScreen>
+        <div className="welcome-card">
+          <p>We couldn't load your profile. Check your connection and try again.</p>
+          <button type="button" className="primary" onClick={() => getEngine().syncNow().catch(() => {})}>
+            Try again
+          </button>
+        </div>
+      </WelcomeScreen>
     )
   }
   if (profile.display_name === null) return <ProfileSetup />

@@ -14,5 +14,8 @@ import { App } from '../src/app/App'
 
 test('renders the sign-in screen when signed out', async () => {
   render(<App />)
-  expect(await screen.findByText(/elList/)).toBeInTheDocument()
+  // The loading screen shows the title too, so wait for sign-in's own control.
+  expect(await screen.findByRole('button', { name: 'Send code' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'elList' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Email')).toBeInTheDocument()
 })

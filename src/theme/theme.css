@@ -140,3 +140,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 14px; }
 .notice span { flex: 1; }
 .notice button { background: none; border: 0; font-size: 20px; line-height: 1; color: var(--soft); padding: 0 4px; }
+
+/* Everything before Home (sign-in, naming yourself, loading): one centred
+   column with the leaf mark, the title and a card. Same clipping rule as
+   .home for the leaves that hang off the right edge. */
+.welcome { position: relative; max-width: 420px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding: calc(40px + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; overflow: hidden; overflow: clip; }
+.welcome > :not(.deco) { position: relative; }
+.welcome-mark { width: 60px; height: 60px; fill: var(--accent); transform: rotate(-20deg); filter: var(--glow); margin: 0 0 6px -6px; }
+.welcome h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.tagline { color: var(--soft); font-size: 15px; margin: 4px 0 24px; }
+.welcome form, .welcome-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(8px); }
+.welcome:not(:has(.tagline)) :is(form, .welcome-card) { margin-top: 24px; }
+.welcome form p, .welcome-card p { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: balance; }
+.welcome label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
+/* 16px stops iOS zooming into the field. */
+.welcome input { width: 100%; font: inherit; font-size: 16px; font-weight: 400; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); }
+.welcome input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.welcome input[inputmode="numeric"] { font-size: 24px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; padding-left: calc(14px + 0.4em); }
+.welcome .primary { padding: 13px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; box-shadow: var(--fab-shadow); }
+.welcome .primary:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+.welcome .link { align-self: center; background: none; border: 0; padding: 2px 6px; font-size: 14px; color: var(--accent-strong); }
+.welcome [role="alert"] { margin: 12px 4px 0; font-size: 14px; color: var(--danger); }
+.welcome .loading { margin: 24px 0 0; color: var(--soft); }
