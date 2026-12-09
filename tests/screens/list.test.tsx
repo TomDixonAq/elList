@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { SyncEngine } from '../../src/data/sync'
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
@@ -11,13 +11,19 @@ vi.mock('../../src/data/listOps', () => listOps)
 import { db } from '../../src/data/db'
 import { setEngineForTests } from '../../src/data/hooks'
 import { ListScreen } from '../../src/screens/ListScreen'
-import { ListSettings } from '../../src/screens/ListSettings'
+import { SheetHost } from '../../src/app/SheetHost'
+import { useKeyboardInset } from '../../src/app/useKeyboardInset'
+import { Toasts } from '../../src/components/Toasts'
+import { resetToastsForTests } from '../../src/components/toastStore'
 import type { Item, List } from '../../src/domain/types'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const B = 'bbbbbbbb-0000-4000-8000-000000000002'
+const SHOP = '00000000-0000-4000-8000-000000000001'
 const TODO = '00000000-0000-4000-8000-000000000002'
 const MINE = 'dddddddd-0000-4000-8000-000000000004'
+const PRIV = 'eeeeeeee-0000-4000-8000-000000000005'
+const THEIRS = 'ffffffff-0000-4000-8000-000000000006'
 const HIDDEN = 'cccccccc-0000-4000-8000-000000000003'
 
 const engine = {
@@ -38,81 +44,258 @@ const item = (id: string, text: string, over: Partial<Item> = {}): Item => ({
 })
 
 function Where() {
-  return <p data-testid="loc">{useLocation().pathname}</p>
+  const l = useLocation()
+  return <p data-testid="loc">{l.pathname}</p>
 }
-function renderAt(path: string) {
+function GoBack() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(-1)}>history back</button>
+}
+function renderAt(entries: Array<string | { pathname: string; state?: unknown }>) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
       <Routes>
-        <Route path="/list/:id" element={<ListScreen />} />
-        <Route path="/list/:id/settings" element={<ListSettings />} />
+        <Route path="/list/:id" element={<><ListScreen /><SheetHost /><Where /><GoBack /><Toasts /></>} />
+        <Route path="/list/:id/settings" element={<Navigate to={`/list/${MINE}`} replace />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   )
 }
 
+const setOnline = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
+
 beforeEach(async () => {
-  vi.restoreAllMocks()
   vi.clearAllMocks()
+  resetToastsForTests()
+  setOnline(true)
   await Promise.all(db.tables.map((t) => t.clear()))
+  engine.status = { online: true, pending: 0, syncing: false }
   engine.subscribe.mockReturnValue(() => {})
   engine.syncNow.mockResolvedValue(undefined)
+  listOps.renameList.mockResolvedValue(undefined)
+  listOps.setListShared.mockResolvedValue(undefined)
+  listOps.deleteList.mockResolvedValue(undefined)
   setEngineForTests(engine as unknown as SyncEngine)
   await db.meta.put({ key: 'userId', value: A })
   await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Alex' }])
   await db.lists.bulkPut([
+    list(SHOP, 'Shopping', { is_household: true }),
     list(TODO, 'To do', { is_household: true }),
     list(MINE, 'Gift ideas', { owner_id: A, is_shared: true }),
-    list('theirs', 'Alex list', { owner_id: B }),
+    list(PRIV, 'Secrets', { owner_id: A, is_shared: false }),
+    list(THEIRS, 'Alex list', { owner_id: B, is_shared: true }),
   ])
   await db.items.bulkPut([
     item('i1', 'Wrap paper'),
     item('i2', 'Ribbon', { created_at: '2026-01-02T00:00:00Z' }),
     item('i3', 'Old gift', { completed_at: '2026-01-03T00:00:00Z' }),
+    item('i5', 'Older gift', { completed_at: '2026-01-02T00:00:00Z' }),
+    item('i6', 'Alex job', { list_id: THEIRS }),
     item('i4', 'From partner', { list_id: HIDDEN, assignee_id: A, note: 'hello' }),
   ])
 })
 
-describe('ListScreen', () => {
-  it('shows the list name, open items in order, and Show completed', async () => {
-    renderAt(`/list/${MINE}`)
-    expect(await screen.findByRole('heading', { name: 'Gift ideas' })).toBeInTheDocument()
-    const rows = screen.getAllByRole('listitem').map((r) => r.textContent)
-    expect(rows[0]).toContain('Wrap paper')
-    expect(rows[1]).toContain('Ribbon')
-    expect(screen.getByRole('button', { name: 'Show completed (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/')
+describe('ListScreen header', () => {
+  it.each([
+    [MINE, 'Gift ideas', 'Shared with Alex · 2 open'],
+    [PRIV, 'Secrets', 'Private · 0 open'],
+    [TODO, 'To do', 'For the house · 0 open'],
+    [THEIRS, 'Alex list', "Alex's list · 1 open"],
+  ])('shows the name and subtitle for %s', async (id, name, sub) => {
+    renderAt([`/list/${id}`])
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+    expect(screen.getByText(sub)).toBeInTheDocument()
   })
 
   it('shows a fallback for a list that is not available', async () => {
-    renderAt(`/list/${HIDDEN}`)
+    renderAt([`/list/${HIDDEN}`])
     expect(await screen.findByText("This list isn't available.")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
   })
 
-  it('shows the settings cog for the owner and on household lists, not on a partner list', async () => {
-    renderAt(`/list/${TODO}`)
-    expect(await screen.findByRole('link', { name: 'List settings' })).toHaveAttribute('href', `/list/${TODO}/settings`)
-  })
-
-  it('hides the settings cog on a list the partner owns', async () => {
-    renderAt('/list/theirs')
-    await screen.findByRole('heading', { name: 'Alex list' })
-    expect(screen.queryByRole('link', { name: 'List settings' })).not.toBeInTheDocument()
-  })
-
-  it('autofocuses quick add', async () => {
-    renderAt(`/list/${TODO}`)
-    expect(await screen.findByRole('textbox', { name: 'Add an item' })).toHaveFocus()
+  it('lists open items in the order they were added', async () => {
+    renderAt([`/list/${MINE}`])
+    await screen.findByText('Wrap paper')
+    const rows = screen.getAllByRole('listitem').map((r) => r.textContent)
+    expect(rows[0]).toContain('Wrap paper')
+    expect(rows[1]).toContain('Ribbon')
   })
 })
 
-describe('QuickAdd', () => {
-  it('adds on Enter, clears, and keeps focus', async () => {
+describe('back', () => {
+  it('goes to the previous screen and reads "Lists" by default', async () => {
     const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const input = await screen.findByRole('textbox', { name: 'Add an item' })
+    renderAt(['/prev', `/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'Back to Lists' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/prev')
+  })
+
+  it('reads "Today" when opened with state from today', async () => {
+    renderAt(['/', { pathname: `/list/${MINE}`, state: { from: 'today' } }])
+    expect(await screen.findByRole('button', { name: 'Back to Today' })).toBeInTheDocument()
+  })
+
+  it('goes to /lists when the list was opened directly', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'Back to Lists' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/lists')
+  })
+
+  it('from a list with an item sheet open closes the sheet and stays on the list', async () => {
+    const user = userEvent.setup()
+    renderAt(['/lists', `/list/${MINE}`])
+    await user.click(await screen.findByText('Wrap paper'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'history back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
+    expect(screen.getByRole('heading', { level: 1, name: 'Gift ideas' })).toBeInTheDocument()
+  })
+})
+
+describe('the ⋯ menu', () => {
+  const menuItems = () => screen.getAllByRole('menuitem').map((m) => m.textContent)
+
+  it("offers the owner Rename, Make private, Delete list…", async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    expect(menuItems()).toEqual(['Rename', 'Make private', 'Delete list…'])
+  })
+
+  it('offers Make shared on a private list', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${PRIV}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    expect(menuItems()).toEqual(['Rename', 'Make shared', 'Delete list…'])
+  })
+
+  it('offers Rename only on a household list', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${TODO}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    expect(menuItems()).toEqual(['Rename'])
+  })
+
+  it("has no ⋯ button on the partner's shared list", async () => {
+    renderAt([`/list/${THEIRS}`])
+    await screen.findByRole('heading', { level: 1, name: 'Alex list' })
+    expect(screen.queryByRole('button', { name: 'List actions' })).not.toBeInTheDocument()
+  })
+
+  it('closes on Escape and on an outside tap', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'List actions' }))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.click(screen.getByRole('heading', { level: 1 }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('Rename turns the title into a field; Enter saves via renameList', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    const field = screen.getByRole('textbox', { name: 'List name' })
+    expect(field).toHaveValue('Gift ideas')
+    expect(field).toHaveFocus()
+    await user.clear(field)
+    await user.type(field, 'Presents{Enter}')
+    await waitFor(() => expect(listOps.renameList).toHaveBeenCalledWith(MINE, 'Presents'))
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'List name' })).not.toBeInTheDocument())
+  })
+
+  it('Cancel restores the title without saving', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    await user.type(screen.getByRole('textbox', { name: 'List name' }), 'xyz')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Gift ideas' })).toBeInTheDocument()
+    expect(listOps.renameList).not.toHaveBeenCalled()
+  })
+
+  it('Make private calls setListShared(id, false)', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Make private' }))
+    await waitFor(() => expect(listOps.setListShared).toHaveBeenCalledWith(MINE, false))
+  })
+
+  it('Delete list… asks first; confirming deletes and goes to /lists', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    const dlg = within(await screen.findByRole('dialog'))
+    expect(listOps.deleteList).not.toHaveBeenCalled()
+    await user.click(dlg.getByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(listOps.deleteList).toHaveBeenCalledWith(MINE))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/lists'))
+  })
+
+  it('cancelling the delete confirm does nothing', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    expect(listOps.deleteList).not.toHaveBeenCalled()
+    expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
+  })
+
+  it('shows a toast when the change fails', async () => {
+    const user = userEvent.setup()
+    listOps.setListShared.mockRejectedValue(new Error('boom'))
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Make private' }))
+    expect(await screen.findByText("Couldn't change that. Try again.")).toBeInTheDocument()
+  })
+
+  it('offline, the actions are disabled with "Needs a connection"', async () => {
+    const user = userEvent.setup()
+    setOnline(false)
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    for (const m of screen.getAllByRole('menuitem')) expect(m).toBeDisabled()
+    expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0)
+  })
+})
+
+describe('n done', () => {
+  it('does not appear when nothing is ticked', async () => {
+    renderAt([`/list/${PRIV}`])
+    await screen.findByRole('heading', { level: 1, name: 'Secrets' })
+    expect(screen.queryByRole('button', { name: /done/ })).not.toBeInTheDocument()
+  })
+
+  it('reveals the ticked items, newest first', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: /2 done/ }))
+    const rows = screen.getAllByRole('listitem').map((r) => r.textContent ?? '')
+    const iNew = rows.findIndex((t) => t.includes('Old gift'))
+    const iOld = rows.findIndex((t) => t.includes('Older gift'))
+    expect(iNew).toBeGreaterThan(-1)
+    expect(iNew).toBeLessThan(iOld)
+    expect(screen.getByRole('button', { name: 'Mark Old gift not done' })).toBeInTheDocument()
+  })
+})
+
+describe('add bar', () => {
+  it('says "Add to <list>", adds on Enter, clears and keeps focus', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    const input = await screen.findByRole('textbox', { name: 'Add to Gift ideas' })
+    expect(input).toHaveAttribute('placeholder', 'Add to Gift ideas')
     await user.type(input, 'Milk{Enter}')
     await waitFor(() => expect(input).toHaveValue(''))
     expect(input).toHaveFocus()
@@ -124,227 +307,52 @@ describe('QuickAdd', () => {
 
   it('ignores whitespace-only text', async () => {
     const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const input = await screen.findByRole('textbox', { name: 'Add an item' })
+    renderAt([`/list/${MINE}`])
+    const input = await screen.findByRole('textbox', { name: 'Add to Gift ideas' })
     const before = await db.items.count()
     await user.type(input, '   {Enter}')
     expect(await db.items.count()).toBe(before)
   })
-})
 
-describe('ItemSheet', () => {
-  const open = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
-    await user.click(await screen.findByText(text))
-    return screen.getByRole('dialog')
-  }
-
-  it('saves text on blur only, and the note on blur', async () => {
+  it('the send button adds too', async () => {
     const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    const text = dlg.getByRole('textbox', { name: 'Text' })
-    await user.clear(text)
-    await user.type(text, 'Wrap paper roll')
-    expect((await db.items.get('i1'))!.text).toBe('Wrap paper')
-    await user.tab()
-    expect((await db.items.get('i1'))!.text).toBe('Wrap paper roll')
-    await user.type(dlg.getByRole('textbox', { name: 'Note' }), 'red one')
-    await user.tab()
-    expect((await db.items.get('i1'))!.note).toBe('red one')
-  })
-
-  it('saves text on Enter', async () => {
-    const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    const text = dlg.getByRole('textbox', { name: 'Text' })
-    await user.type(text, ' x{Enter}')
-    expect((await db.items.get('i1'))!.text).toBe('Wrap paper x')
-  })
-
-  it('assignee options are You, the partner and Nobody, saved on change', async () => {
-    const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    const sel = dlg.getByRole('combobox', { name: 'Assignee' })
-    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Nobody', 'You', 'Alex'])
-    await user.selectOptions(sel, 'Alex')
-    expect((await db.items.get('i1'))!.assignee_id).toBe(B)
-  })
-
-  it('repeat is disabled without a due date; who-next appears only with repeat + assignee', async () => {
-    const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    const repeat = dlg.getByRole('combobox', { name: 'Repeat' })
-    expect(repeat).toBeDisabled()
-    expect(within(repeat).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'None', 'Daily', 'Weekly', 'Fortnightly', 'Monthly', 'Yearly',
-    ])
-    await user.type(dlg.getByLabelText('Due date'), '2026-02-03')
-    expect((await db.items.get('i1'))!.due_date).toBe('2026-02-03')
-    await waitFor(() => expect(repeat).toBeEnabled())
-    await user.selectOptions(repeat, 'Weekly')
-    expect((await db.items.get('i1'))!.repeat).toBe('weekly')
-    expect(dlg.queryByRole('combobox', { name: 'Who gets it next time' })).not.toBeInTheDocument()
-    await user.selectOptions(dlg.getByRole('combobox', { name: 'Assignee' }), 'You')
-    const next = await dlg.findByRole('combobox', { name: 'Who gets it next time' })
-    expect(within(next).getAllByRole('option').map((o) => o.textContent)).toEqual(['Same person', 'Back to anyone'])
-    await user.selectOptions(next, 'Back to anyone')
-    expect((await db.items.get('i1'))!.repeat_assign).toBe('anyone')
-  })
-
-  it('Clear on the due date also clears the repeat', async () => {
-    const user = userEvent.setup()
-    await db.items.update('i1', { due_date: '2026-02-03', repeat: 'weekly' })
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    await user.click(dlg.getByRole('button', { name: 'Clear' }))
-    const saved = (await db.items.get('i1'))!
-    expect(saved.due_date).toBeNull()
-    expect(saved.repeat).toBeNull()
-  })
-
-  it('Delete confirms, deletes and closes', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    await user.click(dlg.getByRole('button', { name: 'Delete' }))
-    expect(confirm).toHaveBeenCalledWith('Delete this item?')
-    expect((await db.items.get('i1'))!.deleted_at).not.toBeNull()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('Delete does nothing when not confirmed', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    await user.click(dlg.getByRole('button', { name: 'Delete' }))
-    expect((await db.items.get('i1'))!.deleted_at).toBeNull()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-  })
-
-  it('closes with Done and on a backdrop tap', async () => {
-    const user = userEvent.setup()
-    renderAt(`/list/${MINE}`)
-    const dlg = within(await open(user, 'Wrap paper'))
-    await user.click(dlg.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await open(user, 'Wrap paper')
-    await user.click(screen.getByTestId('sheet-backdrop'))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    renderAt([`/list/${MINE}`])
+    const input = await screen.findByRole('textbox', { name: 'Add to Gift ideas' })
+    await user.type(input, 'Tape')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(async () => expect((await db.items.toArray()).filter((i) => i.text === 'Tape')).toHaveLength(1))
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
   })
 })
 
-describe('ItemSheet on a partner-private item', () => {
-  it('only allows the note, hides Delete, and has no Open list link', async () => {
-    const { ItemSheet } = await import('../../src/components/ItemSheet')
-    const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <ItemSheet itemId="i4" onClose={() => {}} />
-      </MemoryRouter>,
-    )
-    const dlg = within(await screen.findByRole('dialog'))
-    expect(dlg.getByRole('textbox', { name: 'Text' })).toBeDisabled()
-    expect(dlg.getByRole('combobox', { name: 'Assignee' })).toBeDisabled()
-    expect(dlg.getByLabelText('Due date')).toBeDisabled()
-    expect(dlg.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
-    expect(dlg.queryByRole('link', { name: 'Open list' })).not.toBeInTheDocument()
-    const note = dlg.getByRole('textbox', { name: 'Note' })
-    expect(note).toBeEnabled()
-    await user.type(note, '!')
-    await user.tab()
-    expect((await db.items.get('i4'))!.note).toBe('hello!')
-  })
-
-  it('shows an Open list link when the list is local', async () => {
-    const { ItemSheet } = await import('../../src/components/ItemSheet')
-    render(
-      <MemoryRouter>
-        <ItemSheet itemId="i1" onClose={() => {}} />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByRole('link', { name: 'Open list' })).toHaveAttribute('href', `/list/${MINE}`)
+describe('routes', () => {
+  it('/list/:id/settings redirects to the list', async () => {
+    renderAt([`/list/${MINE}/settings`])
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gift ideas' })).toBeInTheDocument()
+    expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
   })
 })
 
-describe('ListSettings', () => {
-  const online = (v: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(v)
-
-  it('owner can rename, toggle private and delete', async () => {
-    const user = userEvent.setup()
-    online(true)
-    listOps.renameList.mockResolvedValue(undefined)
-    listOps.setListShared.mockResolvedValue(undefined)
-    listOps.deleteList.mockResolvedValue(undefined)
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderAt(`/list/${MINE}/settings`)
-    const name = await screen.findByRole('textbox', { name: 'List name' })
-    await user.clear(name)
-    await user.type(name, 'Presents')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(listOps.renameList).toHaveBeenCalledWith(MINE, 'Presents')
-    await user.click(screen.getByRole('checkbox', { name: 'Private: only you can see this list' }))
-    expect(listOps.setListShared).toHaveBeenCalledWith(MINE, false)
-    await user.click(screen.getByRole('button', { name: 'Delete list' }))
-    expect(confirm).toHaveBeenCalledWith("Delete 'Gift ideas' and everything on it?")
-    expect(listOps.deleteList).toHaveBeenCalledWith(MINE)
-    expect(await screen.findByTestId('loc')).toHaveTextContent('/')
-  })
-
-  it('does not delete when the confirmation is declined', async () => {
-    const user = userEvent.setup()
-    online(true)
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
-    renderAt(`/list/${MINE}/settings`)
-    await user.click(await screen.findByRole('button', { name: 'Delete list' }))
-    expect(listOps.deleteList).not.toHaveBeenCalled()
-  })
-
-  it('household list settings show rename but not privacy or delete', async () => {
-    online(true)
-    renderAt(`/list/${TODO}/settings`)
-    expect(await screen.findByRole('textbox', { name: 'List name' })).toBeEnabled()
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete list' })).not.toBeInTheDocument()
-  })
-
-  it('is disabled offline with the offline message', async () => {
-    online(false)
-    renderAt(`/list/${MINE}/settings`)
-    expect(await screen.findByText("You're offline. List changes need a connection.")).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'List name' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(screen.getByRole('checkbox')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Delete list' })).toBeDisabled()
-  })
-
-  it('shows the offline message when listOps throws offline', async () => {
-    const user = userEvent.setup()
-    online(true)
-    listOps.renameList.mockRejectedValue(new Error('offline'))
-    renderAt(`/list/${MINE}/settings`)
-    await user.type(await screen.findByRole('textbox', { name: 'List name' }), 'x')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText("You're offline. List changes need a connection.")).toBeInTheDocument()
-  })
-
-  it('shows a generic message for other errors', async () => {
-    const user = userEvent.setup()
-    online(true)
-    listOps.renameList.mockRejectedValue(new Error('boom'))
-    renderAt(`/list/${MINE}/settings`)
-    await user.type(await screen.findByRole('textbox', { name: 'List name' }), 'x')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument()
-  })
-
-  it('shows a fallback when the list is not available', async () => {
-    online(true)
-    renderAt(`/list/${HIDDEN}/settings`)
-    expect(await screen.findByText("This list isn't available.")).toBeInTheDocument()
+describe('useKeyboardInset', () => {
+  it('sets --kb from visualViewport and clears it on unmount', () => {
+    const listeners: Record<string, () => void> = {}
+    const vv = {
+      height: 500,
+      offsetTop: 0,
+      addEventListener: vi.fn((t: string, f: () => void) => { listeners[t] = f }),
+      removeEventListener: vi.fn(),
+    }
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const { unmount } = renderHook(() => useKeyboardInset())
+    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('300px')
+    vv.height = 800
+    listeners.resize()
+    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('0px')
+    unmount()
+    expect(vv.removeEventListener).toHaveBeenCalled()
+    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('')
+    Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
   })
 })

@@ -1,0 +1,40 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { addItem } from '../data/mutations'
+import { Icon } from './Icon'
+import { showToast } from './toastStore'
+
+/** Fixed at the bottom of a list: text only, Enter or send adds and keeps the keyboard open. */
+export function AddBar({ listId, listName }: { listId: string; listName: string }) {
+  const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const label = `Add to ${listName}`
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (text.trim() === '') return
+    input.current?.focus()
+    try {
+      await addItem({ listId, text })
+      setText('')
+    } catch (err) {
+      showToast({ message: err instanceof Error && err.message === 'text is too long' ? 'That is too long.' : "Couldn't add that. Try again." })
+    }
+  }
+
+  return (
+    <form className="addbar" onSubmit={(e) => void submit(e)}>
+      <input
+        ref={input}
+        aria-label={label}
+        placeholder={label}
+        value={text}
+        enterKeyHint="send"
+        autoComplete="off"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="addbar-send" aria-label="Add" disabled={text.trim() === ''}>
+        <Icon name="send" size={20} />
+      </button>
+    </form>
+  )
+}

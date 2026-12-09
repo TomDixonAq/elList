@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { getEngine, startEngine, useMe } from '../data/hooks'
@@ -10,7 +10,6 @@ import { WelcomeScreen } from '../auth/WelcomeScreen'
 import { Today } from '../screens/Today'
 import { Lists } from '../screens/Lists'
 import { ListScreen } from '../screens/ListScreen'
-import { ListSettings } from '../screens/ListSettings'
 import { OfflineBadge } from '../components/OfflineBadge'
 import { Toasts } from '../components/Toasts'
 import { BottomBar } from '../components/BottomBar'
@@ -105,7 +104,7 @@ export function Shell() {
         <Route path="/" element={<Today />} />
         <Route path="/lists" element={<Lists />} />
         <Route path="/list/:id" element={<ListScreen />} />
-        <Route path="/list/:id/settings" element={<ListSettings />} />
+        <Route path="/list/:id/settings" element={<ListSettingsRedirect />} />
         {/* Magic-link tokens arrive in the hash; land on Today once the session is picked up. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -114,4 +113,10 @@ export function Shell() {
       <Toasts />
     </div>
   )
+}
+
+/** The old list settings page is gone; its address leads to the list. */
+function ListSettingsRedirect() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/list/${id}`} replace />
 }

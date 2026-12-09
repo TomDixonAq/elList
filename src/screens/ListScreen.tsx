@@ -1,71 +1,254 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { QuickAdd } from '../components/QuickAdd'
-import { ItemSheet } from '../components/ItemSheet'
-import { ShowCompleted } from '../components/ShowCompleted'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { AddBar } from '../components/AddBar'
+import { ConfirmSheet } from '../components/ConfirmSheet'
+import { Icon } from '../components/Icon'
 import { TaskRow } from '../components/TaskRow'
-import { useItems, useLists, useMe, useProfiles } from '../data/hooks'
-import { todayLocal } from '../domain/dates'
-import type { Item } from '../domain/types'
+import { showToast } from '../components/toastStore'
+import { useOffline } from '../components/useOffline'
+import { useSheets } from '../app/sheets'
+import { useToday } from '../app/useToday'
+import { useKeyboardInset } from '../app/useKeyboardInset'
+import { useStore } from '../data/hooks'
+import { deleteList, renameList, setListShared } from '../data/listOps'
+import { openCount, partnerOf, partnerName } from '../domain/selectors'
+import type { Item, List, Profile } from '../domain/types'
 
 const byCreated = (a: Item, b: Item) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0)
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Waits for the local store, so nothing is drawn from half-loaded data. */
 export function ListScreen() {
+  useKeyboardInset()
+  const store = useStore()
+  if (!store || store.me === null) return <main className="list-screen" aria-busy="true" />
+  return <ListLoaded me={store.me} profiles={store.profiles} lists={store.lists} items={store.items} />
+}
+
+function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Profile[]; lists: List[]; items: Item[] }) {
   const { id = '' } = useParams()
-  const me = useMe()
-  const profiles = useProfiles()
-  const lists = useLists()
-  const items = useItems()
-  const [expanded, setExpanded] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const sheets = useSheets()
+  const today = useToday()
+  const offline = useOffline()
+  const [showDone, setShowDone] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const menuWrap = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: Event) => {
+      if (menuWrap.current && !menuWrap.current.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
+
+  const fromToday = (location.state as { from?: string } | null)?.from === 'today'
+  const backLabel = fromToday ? 'Today' : 'Lists'
+  // A key of "default" is the first entry: nothing inside the app to go back to.
+  const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/lists', { replace: true }))
+  const back = (
+    <button type="button" className="back-btn" aria-label={`Back to ${backLabel}`} onClick={goBack}>
+      <Icon name="back" size={20} />
+      <span>{backLabel}</span>
+    </button>
+  )
 
   const list = lists.find((l) => l.id === id && l.deleted_at === null)
   if (!list) {
     return (
-      <main className="listscreen">
-        <p>This list isn't available.</p>
-        <Link to="/">Home</Link>
+      <main className="list-screen">
+        <div className="list-top">{back}</div>
+        <p className="empty">This list isn't available.</p>
       </main>
     )
   }
 
-  const today = todayLocal()
-  const mine = items.filter((i) => i.list_id === id && i.deleted_at === null)
+  const owner = list.owner_id === me
+  const canRename = list.is_household || owner
+  const canChange = !list.is_household && owner
+  const hasActions = canRename || canChange
+
+  const partner = partnerOf(profiles, me)
+  const pname = partnerName(profiles, me)
+  const n = openCount(items, list.id)
+  const kind = list.is_household
+    ? 'For the house'
+    : owner
+      ? list.is_shared
+        ? partner
+          ? `Shared with ${pname}`
+          : 'Shared'
+        : 'Private'
+      : `${cap(pname)}'s list`
+
+  const mine = items.filter((i) => i.list_id === list.id && i.deleted_at === null)
   const open = mine.filter((i) => i.completed_at === null).sort(byCreated)
   const done = mine
     .filter((i) => i.completed_at !== null)
-    .sort((a, b) => (a.completed_at! < b.completed_at! ? 1 : -1))
-  const canSettings = list.is_household || (me !== null && list.owner_id === me)
+    .sort((a, b) => (a.completed_at! < b.completed_at! ? 1 : a.completed_at! > b.completed_at! ? -1 : 0))
 
-  const row = (item: Item) => (
+  const fail = () => showToast({ message: offline ? 'Needs a connection' : "Couldn't change that. Try again." })
+
+  const startRename = () => {
+    setMenuOpen(false)
+    setDraft(list.name)
+    setRenaming(true)
+  }
+  const saveRename = async (e: FormEvent) => {
+    e.preventDefault()
+    const name = draft.trim()
+    if (name === '' || offline) return
+    if (name === list.name) {
+      setRenaming(false)
+      return
+    }
+    try {
+      await renameList(list.id, name)
+      setRenaming(false)
+    } catch {
+      fail()
+    }
+  }
+  const togglePrivacy = async () => {
+    setMenuOpen(false)
+    try {
+      await setListShared(list.id, !list.is_shared)
+    } catch {
+      fail()
+    }
+  }
+  const doDelete = async () => {
+    setConfirmDelete(false)
+    try {
+      await deleteList(list.id)
+      navigate('/lists', { replace: true })
+    } catch {
+      fail()
+    }
+  }
+
+  const row = (item: Item, prefix = '') => (
     <TaskRow
-      key={item.id}
+      key={`${prefix}${item.id}`}
       item={item}
-      me={me ?? ''}
+      me={me}
       profiles={profiles}
       lists={lists}
       today={today}
       variant="list"
-      onOpen={(i) => setOpenId(i.id)}
+      onOpen={(i) => sheets.open({ sheet: 'item', id: i.id })}
     />
   )
 
+  const need = offline ? <span className="menu-need">Needs a connection</span> : null
+
   return (
-    <main className="listscreen">
-      <header className="listhead">
-        <Link to="/" aria-label="Back">←</Link>
-        <h1>{list.name}</h1>
-        {canSettings && (
-          <Link to={`/list/${list.id}/settings`} aria-label="List settings">⚙</Link>
+    <main className="list-screen">
+      <div className="list-top">
+        {back}
+        {hasActions && !renaming && (
+          <div className="menu-wrap" ref={menuWrap}>
+            <button
+              type="button"
+              className="round-btn"
+              aria-label="List actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <Icon name="more" size={22} />
+            </button>
+            {menuOpen && (
+              <div className="menu" role="menu" aria-label="List actions">
+                {canRename && (
+                  <button type="button" role="menuitem" className="menu-item" disabled={offline} onClick={startRename}>
+                    Rename{need}
+                  </button>
+                )}
+                {canChange && (
+                  <button type="button" role="menuitem" className="menu-item" disabled={offline} onClick={() => void togglePrivacy()}>
+                    {list.is_shared ? 'Make private' : 'Make shared'}
+                    {need}
+                  </button>
+                )}
+                {canChange && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item danger"
+                    disabled={offline}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setConfirmDelete(true)
+                    }}
+                  >
+                    Delete list…
+                    {need}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
-      </header>
+      </div>
 
-      {open.length > 0 ? <ul className="card">{open.map(row)}</ul> : <p className="empty">Nothing here yet.</p>}
-      {expanded && done.length > 0 && <ul className="card">{done.map(row)}</ul>}
-      <ShowCompleted count={done.length} expanded={expanded} onToggle={() => setExpanded((x) => !x)} />
+      {renaming ? (
+        <form className="rename" onSubmit={(e) => void saveRename(e)}>
+          <input
+            aria-label="List name"
+            value={draft}
+            autoFocus
+            enterKeyHint="done"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setRenaming(false)
+            }}
+          />
+          <div className="rename-actions">
+            <button type="submit" className="btn primary" disabled={draft.trim() === '' || offline}>Save</button>
+            <button type="button" className="btn" onClick={() => setRenaming(false)}>Cancel</button>
+          </div>
+          {offline && <p className="note">Needs a connection</p>}
+        </form>
+      ) : (
+        <h1 className="title">{list.name}</h1>
+      )}
+      <p className="list-sub">{kind} · {n} open</p>
 
-      <QuickAdd listId={list.id} autoFocus />
-      {openId !== null && <ItemSheet itemId={openId} onClose={() => setOpenId(null)} />}
+      {open.length > 0 ? <ul className="card">{open.map((i) => row(i))}</ul> : <p className="empty">Nothing here yet.</p>}
+      {done.length > 0 && (
+        <>
+          <button type="button" className="done-toggle" aria-expanded={showDone} onClick={() => setShowDone((x) => !x)}>
+            <span>{done.length} done</span>
+            <span className={`done-chevron${showDone ? ' open' : ''}`}><Icon name="chevron" size={16} /></span>
+          </button>
+          {showDone && <ul className="card">{done.map((i) => row(i, 'done-'))}</ul>}
+        </>
+      )}
+
+      <AddBar listId={list.id} listName={list.name} />
+      {confirmDelete && (
+        <ConfirmSheet
+          title={`Delete ${list.name}?`}
+          body="The list and everything on it will be deleted."
+          confirmLabel="Delete list"
+          onConfirm={() => void doDelete()}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
     </main>
   )
 }
