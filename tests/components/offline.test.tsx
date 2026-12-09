@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import type { SyncEngine } from '../../src/data/sync'
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: {} }))
@@ -8,7 +7,6 @@ vi.mock('../../src/lib/supabase', () => ({ supabase: {} }))
 import { db } from '../../src/data/db'
 import { setEngineForTests } from '../../src/data/hooks'
 import { OfflineBadge } from '../../src/components/OfflineBadge'
-import { Notices } from '../../src/components/Notices'
 
 const engine = {
   syncNow: vi.fn(),
@@ -57,6 +55,14 @@ describe('OfflineBadge', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('shows just "Offline" when offline with an empty outbox', () => {
+    setOnLine(false)
+    engine.status = { online: false, pending: 0, syncing: false }
+    render(<OfflineBadge />)
+    expect(screen.getByText('Offline')).toBeInTheDocument()
+    expect(screen.queryByText(/waiting/)).not.toBeInTheDocument()
+  })
+
   it('stays on the offline strip while a pass runs offline', () => {
     setOnLine(false)
     engine.status = { online: false, pending: 2, syncing: true }
@@ -73,26 +79,5 @@ describe('OfflineBadge', () => {
     engine.status = { online: true, pending: 3, syncing: false }
     const { container } = render(<OfflineBadge />)
     expect(container).toBeEmptyDOMElement()
-  })
-})
-
-describe('Notices', () => {
-  it('shows how many times a merged notice happened', async () => {
-    const message = "A change couldn't be saved: it wasn't valid"
-    await db.notices.add({ message, at: '2026-12-07T10:00:00Z', count: 3 })
-    render(<Notices />)
-    expect(await screen.findByText(`${message} (3)`)).toBeInTheDocument()
-  })
-
-  it('renders a notice and removes it on dismiss', async () => {
-    const message = "A change couldn't be saved: you no longer have access"
-    await db.notices.add({ message, at: '2026-12-07T10:00:00Z' })
-    render(<Notices />)
-    expect(await screen.findByText(message)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-
-    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
-    expect(await db.notices.count()).toBe(0)
   })
 })

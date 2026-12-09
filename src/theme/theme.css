@@ -149,11 +149,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 /* The offline strip (offline only; syncing shows nothing): in the normal flow
    above the screen, so it pushes the content down instead of covering the
    greeting or the list title, and stays at the top (solid) when scrolling. */
-.offline-badge { position: sticky; top: 0; z-index: 20; display: flex; justify-content: center; padding: calc(4px + env(safe-area-inset-top)) 12px 4px; font-size: 12px; background: var(--sheet); color: var(--ink); border-bottom: 1px solid var(--line); }
-.notices { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; gap: 8px; max-width: 456px; margin: 0 auto; }
-.notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 14px; }
-.notice span { flex: 1; }
-.notice button { background: none; border: 0; font-size: 20px; line-height: 1; color: var(--soft); padding: 0 4px; }
+.offline-badge { position: sticky; top: 0; z-index: 20; display: flex; justify-content: center; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; font-size: 13px; font-weight: 600; background: var(--track); color: var(--soft); border-bottom: 1px solid var(--divider); }
 
 /* Everything before Home (sign-in, naming yourself, loading): one centred
    column with the leaf mark, the title and a card. Same clipping rule as
@@ -176,3 +172,30 @@ input, textarea, select { font-size: max(16px, 1em); }
 .welcome .link { align-self: center; background: none; border: 0; padding: 2px 6px; font-size: 14px; color: var(--accent-strong); }
 .welcome [role="alert"] { margin: 12px 4px 0; font-size: 14px; color: var(--danger); }
 .welcome .loading { margin: 24px 0 0; color: var(--soft); }
+
+/* Sheets (phone): dimmed backdrop, card with 24px top radius, grabber. */
+.msheet-backdrop { position: fixed; inset: 0; background: rgba(36, 18, 14, 0.42); display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
+.msheet { width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; background: var(--card); color: var(--ink); border-radius: 24px 24px 0 0; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: msheet-up 220ms ease-out; }
+.msheet-grabber-zone { display: flex; justify-content: center; padding: 10px 0 6px; margin: 0 -20px; touch-action: none; cursor: grab; }
+.msheet-grabber { width: 40px; height: 5px; border-radius: 999px; background: var(--edge); }
+.msheet-title { margin: 0; font-size: 20px; font-weight: 800; }
+.msheet-body { margin: 0; font-size: 15px; color: var(--soft); }
+.msheet-actions { display: flex; flex-direction: column; gap: 10px; }
+.msheet-actions .btn { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; user-select: none; }
+.msheet-actions .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--card); }
+@keyframes msheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .msheet { animation: none; } }
+
+/* Choice buttons. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.segmented { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--track); }
+.segment { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--soft); font-size: 15px; font-weight: 700; user-select: none; }
+.segment[aria-checked="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(46, 23, 18, 0.15); }
+
+/* Toasts: one stack above the bottom bar. */
+.toasts { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: 456px; margin: 0 auto; }
+.toast { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; min-height: 48px; border-radius: 16px; background: var(--card); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(46, 23, 18, 0.2); font-size: 14px; }
+.toast-text { flex: 1; }
+.toast-btn { min-width: 44px; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-size: 14px; font-weight: 700; user-select: none; }
