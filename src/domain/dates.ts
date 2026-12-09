@@ -27,6 +27,25 @@ export function todayLocal(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
+/** Local YYYY-MM-DD of an ISO timestamp. */
+export function localDateOf(iso: string): string {
+  return todayLocal(new Date(iso))
+}
+
+export function overdueLabel(due: string, today: string): string {
+  const n = daysBetween(due, today)
+  return n === 1 ? 'Yesterday' : `${n} days late`
+}
+
+/** The coming Saturday by the calendar; on a Saturday, a week on. */
+export function nextSaturday(today: string): { date: string; label: 'Saturday' | 'Next Saturday' } {
+  const dow = parseDate(today).getUTCDay()
+  const ahead = dow === 6 ? 7 : 6 - dow
+  const d = parseDate(today)
+  d.setUTCDate(d.getUTCDate() + ahead)
+  return { date: toDateString(d), label: dow === 6 ? 'Next Saturday' : 'Saturday' }
+}
+
 export function isOverdue(due: string | null, today: string): boolean {
   return due !== null && due < today
 }

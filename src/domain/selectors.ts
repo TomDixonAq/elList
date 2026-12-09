@@ -84,3 +84,15 @@ export function canEditFully(item: Item, lists: List[]): boolean {
 export function listNameFor(item: Item, lists: List[]): string | null {
   return lists.find((l) => l.id === item.list_id)?.name ?? null
 }
+
+export function partnerOf(profiles: Profile[], me: string): Profile | null {
+  return profiles.find((p) => p.id !== me) ?? null
+}
+
+export function partnerName(profiles: Profile[], me: string): string {
+  return partnerOf(profiles, me)?.display_name || 'your partner'
+}
+
+export function partnerInitial(profiles: Profile[], me: string): string {
+  return partnerOf(profiles, me)?.display_name?.trim().charAt(0).toUpperCase() || '?'
+}

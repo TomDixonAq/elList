@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, List, Profile } from '../../src/domain/types'
 import {
-  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, sharedLists, sharedTasks, whoLabel,
+  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, partnerInitial, partnerName, partnerOf,
+  sharedLists, sharedTasks, whoLabel,
 } from '../../src/domain/selectors'
 
 const ME = 'me'
@@ -122,5 +123,23 @@ describe('lists and counts', () => {
     expect(canEditFully(item('x', { list_id: 'nope' }), lists)).toBe(false)
     expect(listNameFor(item('x', { list_id: 'shared' }), lists)).toBe('shared')
     expect(listNameFor(item('x', { list_id: 'nope' }), lists)).toBeNull()
+  })
+})
+
+describe('partner helpers', () => {
+  const mine: Profile = { id: ME, display_name: 'Me Myself' }
+  it('partnerOf is null with only my profile, else the other profile', () => {
+    expect(partnerOf([mine], ME)).toBeNull()
+    expect(partnerOf([mine, { id: THEM, display_name: 'Ana' }], ME)?.id).toBe(THEM)
+  })
+  it('partnerName uses the display name, else your partner', () => {
+    expect(partnerName([mine, { id: THEM, display_name: 'Ana' }], ME)).toBe('Ana')
+    expect(partnerName([mine, { id: THEM, display_name: null }], ME)).toBe('your partner')
+    expect(partnerName([mine], ME)).toBe('your partner')
+  })
+  it('partnerInitial is the upper-cased first letter, else ?', () => {
+    expect(partnerInitial([mine, { id: THEM, display_name: 'ana' }], ME)).toBe('A')
+    expect(partnerInitial([mine, { id: THEM, display_name: null }], ME)).toBe('?')
+    expect(partnerInitial([mine], ME)).toBe('?')
   })
 })

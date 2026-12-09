@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDue, greeting, isOverdue, todayLocal } from '../../src/domain/dates'
+import { formatDue, greeting, isOverdue, localDateOf, nextSaturday, overdueLabel, todayLocal } from '../../src/domain/dates'
 
 const T = '2026-12-07' // a Monday
 
@@ -48,5 +48,26 @@ describe('todayLocal', () => {
   it('uses the local calendar date, zero padded', () => {
     expect(todayLocal(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
     expect(todayLocal(new Date(2026, 11, 7, 0, 1))).toBe('2026-12-07')
+  })
+})
+
+describe('overdueLabel', () => {
+  it('says Yesterday for one day and n days late otherwise', () => {
+    expect(overdueLabel('2026-12-08', '2026-12-09')).toBe('Yesterday')
+    expect(overdueLabel('2026-12-06', '2026-12-09')).toBe('3 days late')
+  })
+})
+
+describe('nextSaturday', () => {
+  it('is the coming Saturday, or Next Saturday on a Saturday', () => {
+    expect(nextSaturday('2026-12-09')).toEqual({ date: '2026-12-12', label: 'Saturday' })
+    expect(nextSaturday('2026-12-12')).toEqual({ date: '2026-12-19', label: 'Next Saturday' })
+    expect(nextSaturday('2026-12-13').date).toBe('2026-12-19')
+  })
+})
+
+describe('localDateOf', () => {
+  it('returns the local calendar date of a timestamp', () => {
+    expect(localDateOf(new Date(2026, 11, 9, 23, 30).toISOString())).toBe('2026-12-09')
   })
 })
