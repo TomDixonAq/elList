@@ -70,7 +70,7 @@ export function TaskRow({ item, me, profiles, lists, today, variant, showDate = 
   const filled = done || ticking
   const initial = initialOf(item, me, profiles)
   const showCircle = variant === 'everyone' || (variant === 'list' && item.assignee_id !== null)
-  const hasSub = origin !== null || variant === 'everyone' || item.repeat !== null
+  const hasSub = origin !== null || variant === 'everyone' || item.repeat !== null || (variant === 'list' && dayText !== null)
 
   return (
     <li className={`trow${ticking ? ' ticking' : ''}${done ? ' completed' : ''}`}>
@@ -95,7 +95,7 @@ export function TaskRow({ item, me, profiles, lists, today, variant, showDate = 
           <span className="trow-sub">
             {origin !== null && <span>{origin}</span>}
             {variant === 'everyone' && <> <span>· {who}</span></>}
-            {variant === 'everyone' && dayText !== null && <> <span className={overdue ? 'late' : undefined}>· {dayText}</span></>}
+            {variant !== 'me' && dayText !== null && <> <span className={overdue ? 'late' : undefined}>{variant === 'everyone' ? '· ' : ''}{dayText}</span></>}
             {item.repeat !== null && <> <Icon name="repeat" size={14} label={`Repeats ${item.repeat}`} /></>}
           </span>
         )}

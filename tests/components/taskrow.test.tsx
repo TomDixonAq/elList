@@ -92,6 +92,14 @@ describe('TaskRow second line', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('list variant shows the due day, and overdue wording in the late colour, without a leading dot', () => {
+    const { unmount } = render(row(item('1', 'Soon', { due_date: '2026-12-10' }), { variant: 'list' }))
+    expect(screen.getByText('Tomorrow')).not.toHaveClass('late')
+    unmount()
+    render(row(item('2', 'Late', { due_date: '2026-12-06' }), { variant: 'list' }))
+    expect(screen.getByText('3 days late')).toHaveClass('late')
+  })
+
   it('me variant with showDate shows a date pill; without it, none', () => {
     const it = item('1', 'Soon', { due_date: '2026-12-10' })
     const { unmount } = render(row(it, { showDate: true }))
