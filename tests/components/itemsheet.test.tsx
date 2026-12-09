@@ -1,20 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { useState } from 'react'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import type { SyncEngine } from '../../src/data/sync'
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
-const mutations = vi.hoisted(() => ({ patchItem: vi.fn() }))
+const mutations = vi.hoisted(() => ({ patchItem: vi.fn(), uncompleteItem: vi.fn() }))
 vi.mock('../../src/data/mutations', async (orig) => {
   const real = await orig<typeof import('../../src/data/mutations')>()
   mutations.patchItem.mockImplementation(real.patchItem)
-  return { ...real, patchItem: mutations.patchItem }
+  mutations.uncompleteItem.mockImplementation(real.uncompleteItem)
+  return { ...real, patchItem: mutations.patchItem, uncompleteItem: mutations.uncompleteItem }
 })
 
 import { db } from '../../src/data/db'
 import { setEngineForTests } from '../../src/data/hooks'
 import { ItemSheet } from '../../src/components/ItemSheet'
+import { SheetHost } from '../../src/app/SheetHost'
+import { useSheets } from '../../src/app/sheets'
 import { resetToastsForTests } from '../../src/components/toastStore'
 import { Toasts } from '../../src/components/Toasts'
 import { nextSaturday, parseDate, toDateString, todayLocal } from '../../src/domain/dates'
@@ -65,6 +69,31 @@ function renderSheet(id: string, onClose = vi.fn(), path = '/') {
     </MemoryRouter>,
   )
   return onClose
+}
+
+/** The sheet really goes away when it closes (onClose unmounts it), as in the app. */
+function Closable({ id }: { id: string }) {
+  const [open, setOpen] = useState(true)
+  return open ? <ItemSheet itemId={id} onClose={() => setOpen(false)} /> : <p>closed</p>
+}
+function renderClosable(id: string) {
+  render(
+    <MemoryRouter>
+      <Closable id={id} />
+    </MemoryRouter>,
+  )
+}
+
+/** The item sheet hosted in history, closed with the back gesture. */
+function Opener({ id }: { id: string }) {
+  const sheets = useSheets()
+  const navigate = useNavigate()
+  return (
+    <>
+      <button type="button" onClick={() => sheets.open({ sheet: 'item', id })}>open</button>
+      <button type="button" onClick={() => navigate(-1)}>history back</button>
+    </>
+  )
 }
 
 const dialog = async () => within(await screen.findByRole('dialog', { name: 'Item details' }))
@@ -136,6 +165,16 @@ describe('ItemSheet', () => {
     expect(await screen.findByText('Done: Wrap paper')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(async () => expect((await stored('i1')).completed_at).toBeNull())
+  })
+
+  it('a failed Undo says so in a toast', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    await user.click((await dialog()).getByRole('button', { name: 'Complete Wrap paper' }))
+    await screen.findByText('Done: Wrap paper')
+    mutations.uncompleteItem.mockRejectedValueOnce(new Error('nope'))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText("Couldn't undo that.")).toBeInTheDocument()
   })
 
   it('on a ticked item the tick unticks and the sheet stays open', async () => {
@@ -272,6 +311,65 @@ describe('ItemSheet', () => {
     expect((await stored('i1')).note).toBeNull()
     await user.tab()
     await waitFor(async () => expect((await stored('i1')).note).toBe('Use the red one'))
+  })
+
+  it('note saves trimmed', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const note = (await dialog()).getByRole('textbox', { name: 'Note' })
+    await user.type(note, '  Use the red one  ')
+    await user.tab()
+    await waitFor(() => expect(mutations.patchItem).toHaveBeenCalledWith('i1', { note: 'Use the red one' }))
+  })
+
+  it('a note typed and closed with Escape (no blur) is still saved', async () => {
+    const user = userEvent.setup()
+    renderClosable('i1')
+    await user.type((await dialog()).getByRole('textbox', { name: 'Note' }), 'Use the red one')
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText('closed')).toBeInTheDocument()
+    await waitFor(() => expect(mutations.patchItem).toHaveBeenCalledWith('i1', { note: 'Use the red one' }))
+    await waitFor(async () => expect((await stored('i1')).note).toBe('Use the red one'))
+  })
+
+  it('text typed and closed with the back gesture (no blur) is still saved', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Opener id="i1" />
+        <SheetHost />
+      </MemoryRouter>,
+    )
+    await user.click(screen.getByRole('button', { name: 'open' }))
+    const field = (await dialog()).getByRole('textbox', { name: 'Item' })
+    await user.clear(field)
+    await user.type(field, ' Gift wrap ')
+    // fireEvent, not user.click: a real back gesture doesn't move focus, so no blur.
+    fireEvent.click(screen.getByRole('button', { name: 'history back', hidden: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(mutations.patchItem).toHaveBeenCalledWith('i1', { text: 'Gift wrap' }))
+    await waitFor(async () => expect((await stored('i1')).text).toBe('Gift wrap'))
+  })
+
+  it('closing after a blur has saved does not save the same change again', async () => {
+    const user = userEvent.setup()
+    renderClosable('i1')
+    const dlg = await dialog()
+    await user.type(dlg.getByRole('textbox', { name: 'Note' }), 'Use the red one')
+    await user.click(dlg.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText('closed')).toBeInTheDocument()
+    await waitFor(async () => expect((await stored('i1')).note).toBe('Use the red one'))
+    expect(mutations.patchItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('emptied text closed without a blur keeps the old text', async () => {
+    const user = userEvent.setup()
+    renderClosable('i1')
+    await user.clear((await dialog()).getByRole('textbox', { name: 'Item' }))
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText('closed')).toBeInTheDocument()
+    expect(mutations.patchItem).not.toHaveBeenCalled()
+    expect((await stored('i1')).text).toBe('Wrap paper')
   })
 
   it('a failed save shows "Couldn\'t save that change."', async () => {

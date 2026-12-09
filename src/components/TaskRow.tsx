@@ -21,6 +21,8 @@ export interface TaskRowProps {
 
 const TICK_MS = 250
 
+const undo = (id: string) => uncompleteItem(id).catch(() => showToast({ message: "Couldn't undo that." }))
+
 function initialOf(item: Item, me: string, profiles: Profile[]): string {
   if (item.assignee_id === null) return ''
   const name = profiles.find((p) => p.id === item.assignee_id)?.display_name?.trim()
@@ -51,7 +53,7 @@ export function TaskRow({ item, me, profiles, lists, today, variant, showDate = 
       }
       showToast({
         message: `Done: ${item.text}`,
-        action: { label: 'Undo', run: () => void uncompleteItem(item.id) },
+        action: { label: 'Undo', run: () => void undo(item.id) },
       })
     }, TICK_MS)
   }
@@ -61,7 +63,7 @@ export function TaskRow({ item, me, profiles, lists, today, variant, showDate = 
       timer.current = null
       setTicking(false)
     } else if (done) {
-      void uncompleteItem(item.id)
+      uncompleteItem(item.id).catch(() => showToast({ message: "Couldn't untick that." }))
     } else {
       complete()
     }

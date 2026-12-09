@@ -36,6 +36,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 type Store = NonNullable<ReturnType<typeof useStore>>
 
+type Fields = { text: string; note: string }
+
+/** What a field edit needs saved, compared with what is already saved. Empty text saves nothing. */
+function pendingText(value: string, saved: Fields): ItemPatch {
+  const t = value.trim()
+  return t !== '' && t !== saved.text ? { text: t } : {}
+}
+function pendingNote(value: string, saved: Fields): ItemPatch {
+  const n = value.trim()
+  return n !== saved.note ? { note: n === '' ? null : n } : {}
+}
+
 /** Tap an item to see and change it. Changes save as they are made. */
 export function ItemSheet({ itemId, onClose }: { itemId: string; onClose: () => void }) {
   const store = useStore()
@@ -65,9 +77,29 @@ function ItemSheetBody({
   const [moreOpen, setMoreOpen] = useState(false)
   const dateInput = useRef<HTMLInputElement>(null)
 
+  // What the fields last saved (or loaded) as, so a close right after a blur doesn't save twice.
+  const saved = useRef<Fields>({ text: item.text, note: item.note ?? '' })
   // A change from sync (the partner edited it) replaces what is in the fields.
-  useEffect(() => setText(item.text), [item.text])
-  useEffect(() => setNote(item.note ?? ''), [item.note])
+  useEffect(() => {
+    setText(item.text)
+    saved.current.text = item.text
+  }, [item.text])
+  useEffect(() => {
+    setNote(item.note ?? '')
+    saved.current.note = item.note ?? ''
+  }, [item.note])
+
+  // Changes save as they are made, even when the sheet closes without a blur
+  // (back gesture, Escape, the grabber): save whatever is still pending.
+  const fields = useRef<Fields>({ text, note })
+  fields.current = { text, note }
+  useEffect(() => {
+    const id = item.id
+    return () => {
+      const patch = { ...pendingText(fields.current.text, saved.current), ...pendingNote(fields.current.note, saved.current) }
+      if (Object.keys(patch).length > 0) patchItem(id, patch).catch(() => {})
+    }
+  }, [item.id])
 
   const full = canEditFully(item, lists)
   const listName = listNameFor(item, lists)
@@ -87,12 +119,17 @@ function ItemSheetBody({
     }
   }
   const saveText = () => {
-    const t = text.trim()
-    if (t === '') setText(item.text)
-    else if (t !== item.text) void save({ text: t })
+    if (text.trim() === '') return setText(item.text)
+    const patch = pendingText(text, saved.current)
+    if (patch.text === undefined) return
+    saved.current.text = patch.text
+    void save(patch)
   }
   const saveNote = () => {
-    if (note.trim() !== (item.note ?? '')) void save({ note: note.trim() === '' ? null : note })
+    const patch = pendingNote(note, saved.current)
+    if (patch.note === undefined) return
+    saved.current.note = patch.note ?? ''
+    void save(patch)
   }
 
   const tick = async () => {
@@ -109,7 +146,10 @@ function ItemSheetBody({
     }
     showToast({
       message: `Done: ${item.text}`,
-      action: { label: 'Undo', run: () => void uncompleteItem(item.id) },
+      action: {
+        label: 'Undo',
+        run: () => void uncompleteItem(item.id).catch(() => showToast({ message: "Couldn't undo that." })),
+      },
     })
     onClose()
   }

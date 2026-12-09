@@ -142,6 +142,16 @@ describe('TaskRow ticking', () => {
     expect(mutations.uncompleteItem).toHaveBeenCalledWith('1')
   })
 
+  it('a failed Undo says so in a toast', async () => {
+    mutations.uncompleteItem.mockRejectedValue(new Error('nope'))
+    render(<><Toasts />{row(item('1', 'Bins'))}</>)
+    fireEvent.click(tick('Bins'))
+    await flush()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await act(async () => {})
+    expect(screen.getByText("Couldn't undo that.")).toBeInTheDocument()
+  })
+
   it('two quick ticks give two toasts, each undoing its own item', async () => {
     render(<><Toasts />{row(item('1', 'Bins'))}{row(item('2', 'Milk'))}</>)
     fireEvent.click(tick('Bins'))
@@ -176,6 +186,14 @@ describe('TaskRow ticking', () => {
     render(row(item('1', 'Bins', { completed_at: '2026-12-09T08:00:00Z' })))
     fireEvent.click(screen.getByRole('button', { name: 'Mark Bins not done' }))
     expect(mutations.uncompleteItem).toHaveBeenCalledWith('1')
+  })
+
+  it('a failed untick says so in a toast', async () => {
+    mutations.uncompleteItem.mockRejectedValue(new Error('nope'))
+    render(<><Toasts />{row(item('1', 'Bins', { completed_at: '2026-12-09T08:00:00Z' }))}</>)
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Bins not done' }))
+    await act(async () => {})
+    expect(screen.getByText("Couldn't untick that.")).toBeInTheDocument()
   })
 })
 
