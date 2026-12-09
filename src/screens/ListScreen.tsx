@@ -36,7 +36,6 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState('')
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const menuWrap = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -55,7 +54,9 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
     }
   }, [menuOpen])
 
-  const fromToday = (location.state as { from?: string } | null)?.from === 'today'
+  const locState = location.state as { from?: string; confirm?: string } | null
+  const confirmDelete = locState?.confirm === 'deleteList'
+  const fromToday = locState?.from === 'today'
   const backLabel = fromToday ? 'Today' : 'Lists'
   // A key of "default" is the first entry: nothing inside the app to go back to.
   const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/lists', { replace: true }))
@@ -131,11 +132,11 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
     }
   }
   const doDelete = async () => {
-    setConfirmDelete(false)
     try {
       await deleteList(list.id)
       navigate('/lists', { replace: true })
     } catch {
+      navigate(-1) // close the confirm, stay on the list
       fail()
     }
   }
@@ -192,7 +193,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
                     disabled={offline}
                     onClick={() => {
                       setMenuOpen(false)
-                      setConfirmDelete(true)
+                      navigate(location.pathname, { state: { ...locState, confirm: 'deleteList' } })
                     }}
                   >
                     Delete list…
@@ -211,6 +212,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
             aria-label="List name"
             value={draft}
             autoFocus
+            maxLength={80}
             enterKeyHint="done"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -246,7 +248,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
           body="The list and everything on it will be deleted."
           confirmLabel="Delete list"
           onConfirm={() => void doDelete()}
-          onCancel={() => setConfirmDelete(false)}
+          onCancel={() => navigate(-1)}
         />
       )}
     </main>

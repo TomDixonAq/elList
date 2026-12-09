@@ -92,7 +92,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 
 /* A list */
-.list-screen { position: relative; max-width: 480px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom)); min-height: 100vh; }
+.list-screen { position: relative; max-width: 480px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom) + var(--kb, 0px)); min-height: 100vh; }
 .list-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .back-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 2px; margin-left: -8px; padding: 0 12px 0 4px; border: 0; background: none; color: var(--accent); font-size: 16px; font-weight: 700; user-select: none; }
 .round-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--edge); background: var(--card); color: var(--ink); display: grid; place-items: center; padding: 0; user-select: none; }

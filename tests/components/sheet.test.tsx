@@ -13,6 +13,7 @@ function Harness({ onClose }: { onClose?: () => void }) {
   return (
     <div>
       <span data-testid="path">{location.pathname}</span>
+      <span data-testid="from">{String((location.state as { from?: string } | null)?.from ?? '')}</span>
       <button onClick={() => open({ sheet: 'you' })}>open</button>
       <button onClick={() => navigate(-1)}>back</button>
       {current && (
@@ -39,6 +40,13 @@ function setup(entries: Parameters<typeof MemoryRouter>[0]['initialEntries'] = [
 }
 
 describe('sheets', () => {
+  it('open keeps other state fields such as from', async () => {
+    setup([{ pathname: '/x', state: { from: 'today' } }])
+    await userEvent.click(screen.getByText('open'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('from')).toHaveTextContent('today')
+  })
+
   it('open pushes a state and renders the sheet', async () => {
     setup()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

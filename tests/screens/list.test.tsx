@@ -270,6 +270,58 @@ describe('the ⋯ menu', () => {
   })
 })
 
+describe('delete confirm and history', () => {
+  it('back with the delete confirm open closes it and stays on the list', async () => {
+    const user = userEvent.setup()
+    renderAt(['/lists', `/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'history back', hidden: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
+    expect(listOps.deleteList).not.toHaveBeenCalled()
+  })
+
+  it('Cancel on the confirm goes back one entry', async () => {
+    const user = userEvent.setup()
+    renderAt(['/lists', `/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
+    await user.click(screen.getByRole('button', { name: 'Back to Lists' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/lists')
+  })
+
+  it('keeps the Today back label while an item sheet is open', async () => {
+    const user = userEvent.setup()
+    renderAt(['/', { pathname: `/list/${MINE}`, state: { from: 'today' } }])
+    await user.click(await screen.findByText('Wrap paper'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back to Today', hidden: true })).toBeInTheDocument()
+  })
+
+  it('the rename field is limited to 80 characters', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    expect(screen.getByRole('textbox', { name: 'List name' })).toHaveAttribute('maxlength', '80')
+  })
+
+  it('pressing the send button does not take focus from the field', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.type(await screen.findByRole('textbox', { name: 'Add to Gift ideas' }), 'x')
+    const send = screen.getByRole('button', { name: 'Add' })
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    send.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
+  })
+})
+
 describe('n done', () => {
   it('does not appear when nothing is ticked', async () => {
     renderAt([`/list/${PRIV}`])

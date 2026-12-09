@@ -32,7 +32,14 @@ export function AddBar({ listId, listName }: { listId: string; listName: string 
         autoComplete="off"
         onChange={(e) => setText(e.target.value)}
       />
-      <button type="submit" className="addbar-send" aria-label="Add" disabled={text.trim() === ''}>
+      <button
+        type="submit"
+        className="addbar-send"
+        onMouseDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => e.preventDefault()}
+        aria-label="Add"
+        disabled={text.trim() === ''}
+      >
         <Icon name="send" size={20} />
       </button>
     </form>
