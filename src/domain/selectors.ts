@@ -74,7 +74,7 @@ export function completedCount(items: Item[]): number {
 export function whoLabel(item: Item, me: string, profiles: Profile[]): string {
   if (item.assignee_id === null) return 'Anyone'
   if (item.assignee_id === me) return 'You'
-  return profiles.find((p) => p.id === item.assignee_id)?.display_name || 'Someone'
+  return profiles.find((p) => p.id === item.assignee_id)?.display_name || 'your partner'
 }
 
 export function canEditFully(item: Item, lists: List[]): boolean {
@@ -91,6 +91,12 @@ export function partnerOf(profiles: Profile[], me: string): Profile | null {
 
 export function partnerName(profiles: Profile[], me: string): string {
   return partnerOf(profiles, me)?.display_name || 'your partner'
+}
+
+/** partnerName for the start of a label or button ("Your partner"); mid-sentence use partnerName. */
+export function partnerLabel(profiles: Profile[], me: string): string {
+  const name = partnerName(profiles, me)
+  return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 export function partnerInitial(profiles: Profile[], me: string): string {

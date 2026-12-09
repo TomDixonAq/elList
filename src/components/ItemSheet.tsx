@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useStore } from '../data/hooks'
 import { completeItem, deleteItem, patchItem, uncompleteItem, type ItemPatch } from '../data/mutations'
 import { addDays, formatDue, nextSaturday, todayLocal } from '../domain/dates'
-import { canEditFully, listNameFor, partnerName, partnerOf } from '../domain/selectors'
+import { canEditFully, listNameFor, partnerLabel as labelForPartner, partnerName, partnerOf } from '../domain/selectors'
 import type { Item, Repeat, RepeatAssign } from '../domain/types'
 import { ChipGroup, Segmented } from './Choice'
 import { ConfirmSheet } from './ConfirmSheet'
@@ -104,7 +104,8 @@ function ItemSheetBody({
   const full = canEditFully(item, lists)
   const listName = listNameFor(item, lists)
   const partner = partnerOf(profiles, me)
-  const partnerLabel = partnerName(profiles, me)
+  // Buttons and values start with the name; mid-sentence it stays lower case.
+  const partnerLabel = labelForPartner(profiles, me)
   const done = item.completed_at !== null
   const today = todayLocal()
   const sat = nextSaturday(today)
@@ -204,7 +205,7 @@ function ItemSheetBody({
 
   const showNextTime = item.repeat !== null && item.assignee_id !== null
   const nextTimeName = item.assignee_id === me ? 'You' : partnerLabel
-  const addedBy = item.created_by === me ? 'you' : partnerLabel
+  const addedBy = item.created_by === me ? 'you' : partnerName(profiles, me)
 
   return (
     <>
@@ -272,7 +273,7 @@ function ItemSheetBody({
                 · added by {addedBy}
               </>
             ) : (
-              `From ${partnerLabel}`
+              `From ${partnerName(profiles, me)}`
             )}
           </p>
 

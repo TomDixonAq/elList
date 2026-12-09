@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../data/hooks'
 import { addItem } from '../data/mutations'
 import { addDays, formatDue, nextSaturday, todayLocal } from '../domain/dates'
-import { partnerOf } from '../domain/selectors'
+import { partnerLabel as labelForPartner, partnerOf } from '../domain/selectors'
 import type { Repeat, RepeatAssign } from '../domain/types'
 import { ChipGroup, Segmented } from './Choice'
 import { Icon } from './Icon'
@@ -50,7 +50,7 @@ export function AddSheet({ onClose }: { onClose(): void }) {
   const list = ordered.find((l) => l.id === listId) ?? ordered[0]
 
   const partner = partnerOf(profiles, me)
-  const partnerLabel = partner?.display_name || 'Your partner'
+  const partnerLabel = labelForPartner(profiles, me)
   const assigneeId = who === 'me' ? me : who === 'partner' && partner ? partner.id : null
 
   const today = todayLocal()

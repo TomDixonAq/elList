@@ -83,6 +83,12 @@ describe('TaskRow second line', () => {
     expect(screen.getByRole('img', { name: 'Anyone' })).toHaveClass('anyone')
   })
 
+  it('everyone variant names a partner without a display name "your partner"', () => {
+    render(row(item('1', 'Theirs', { assignee_id: PARTNER }), { variant: 'everyone', profiles: [{ id: ME, display_name: 'Sam' }, { id: PARTNER, display_name: null }] as Profile[] }))
+    expect(screen.getByText('· your partner')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'your partner' })).toHaveTextContent('?')
+  })
+
   it('list variant shows the assignee initial only when assigned', () => {
     const { unmount } = render(row(item('1', 'Assigned', { assignee_id: PARTNER }), { variant: 'list' }))
     expect(screen.getByRole('img', { name: 'Alex' })).toHaveTextContent('A')

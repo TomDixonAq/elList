@@ -156,6 +156,16 @@ describe('ItemSheet', () => {
     expect(dlg.queryByRole('link')).not.toBeInTheDocument()
   })
 
+  it('a partner without a display name is "Your partner" on a button and "your partner" mid-sentence', async () => {
+    await db.profiles.put({ id: B, display_name: null })
+    await db.items.put(item('i9', 'Mow lawn', { created_by: B, assignee_id: B, repeat: 'weekly', due_date: '2030-01-05' }))
+    renderSheet('i9')
+    const dlg = await dialog()
+    expect(dlg.getByText(/^In /).closest('p')).toHaveTextContent('In House jobs · added by your partner')
+    expect(within(dlg.getByRole('group', { name: 'Who' })).getByRole('button', { name: 'Your partner' })).toHaveAttribute('aria-pressed', 'true')
+    expect(dlg.getByRole('radio', { name: 'Your partner again' })).toBeInTheDocument()
+  })
+
   it('the large tick completes the item with an Undo toast and closes the sheet', async () => {
     const user = userEvent.setup()
     const onClose = renderSheet('i1')

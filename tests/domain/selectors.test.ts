@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, List, Profile } from '../../src/domain/types'
 import {
-  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, partnerInitial, partnerName, partnerOf,
+  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, partnerInitial, partnerLabel, partnerName, partnerOf,
   sharedLists, sharedTasks, whoLabel,
 } from '../../src/domain/selectors'
 
@@ -93,11 +93,11 @@ describe('completed option', () => {
 
 describe('whoLabel', () => {
   const profiles: Profile[] = [{ id: ME, display_name: 'Me' }, { id: THEM, display_name: 'Sam' }, { id: 'new', display_name: null }]
-  it('returns You / display name / Someone / Anyone', () => {
+  it('returns You / display name / your partner / Anyone', () => {
     expect(whoLabel(item('x', { assignee_id: ME }), ME, profiles)).toBe('You')
     expect(whoLabel(item('x', { assignee_id: THEM }), ME, profiles)).toBe('Sam')
-    expect(whoLabel(item('x', { assignee_id: 'new' }), ME, profiles)).toBe('Someone')
-    expect(whoLabel(item('x', { assignee_id: 'unknown' }), ME, profiles)).toBe('Someone')
+    expect(whoLabel(item('x', { assignee_id: 'new' }), ME, profiles)).toBe('your partner')
+    expect(whoLabel(item('x', { assignee_id: 'unknown' }), ME, profiles)).toBe('your partner')
     expect(whoLabel(item('x'), ME, profiles)).toBe('Anyone')
   })
 })
@@ -136,6 +136,11 @@ describe('partner helpers', () => {
     expect(partnerName([mine, { id: THEM, display_name: 'Ana' }], ME)).toBe('Ana')
     expect(partnerName([mine, { id: THEM, display_name: null }], ME)).toBe('your partner')
     expect(partnerName([mine], ME)).toBe('your partner')
+  })
+  it('partnerLabel is partnerName capitalised, for the start of a label', () => {
+    expect(partnerLabel([mine, { id: THEM, display_name: 'Ana' }], ME)).toBe('Ana')
+    expect(partnerLabel([mine, { id: THEM, display_name: null }], ME)).toBe('Your partner')
+    expect(partnerLabel([mine], ME)).toBe('Your partner')
   })
   it('partnerInitial is the upper-cased first letter, else ?', () => {
     expect(partnerInitial([mine, { id: THEM, display_name: 'ana' }], ME)).toBe('A')

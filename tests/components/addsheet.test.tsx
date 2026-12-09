@@ -143,6 +143,15 @@ describe('AddSheet', () => {
     )
   })
 
+  it('a partner without a display name is "Your partner" on the Who buttons', async () => {
+    await db.profiles.put({ id: ALEX, display_name: null })
+    renderSheet()
+    await ready()
+    await waitFor(() =>
+      expect(within(screen.getByRole('group', { name: 'Who' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Anyone', 'Me', 'Your partner']),
+    )
+  })
+
   it('Repeat expands to Never…Yearly; choosing Weekly with no date sets today', async () => {
     const user = userEvent.setup()
     renderSheet()
