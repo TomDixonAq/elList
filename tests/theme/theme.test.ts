@@ -77,4 +77,23 @@ describe('theme', () => {
     expect(contrast(thumb, resolve('--track', dark))).toBeGreaterThanOrEqual(3)
     expect(contrast(resolve('--thumb-ink', dark), thumb)).toBeGreaterThanOrEqual(4.5)
   })
+
+  it('sheets sit above the on-screen keyboard', () => {
+    expect(rule('.msheet-backdrop')).toMatch(/bottom:\s*var\(--kb,\s*0px\)/)
+    expect(rule('.msheet')).not.toMatch(/max-height:\s*92vh/)
+  })
+
+  it('with the keyboard up, sheets and the add bar drop the home-indicator gap', () => {
+    expect(css).toMatch(/:root\[data-kb\] \.msheet \{[^}]*padding-bottom:\s*16px/)
+    expect(css).toMatch(/:root\[data-kb\] \.addbar \{[^}]*padding-bottom:\s*8px/)
+  })
+
+  it('the backdrop dims the screen clearly and fades in', () => {
+    const backdrop = rule('.msheet-backdrop')
+    expect(backdrop).toMatch(/background:\s*var\(--scrim\)/)
+    expect(backdrop).toMatch(/animation:\s*msheet-fade/)
+    const alpha = (v: string) => Number(v.match(/rgba\([^)]*,\s*([\d.]+)\)/)![1])
+    expect(alpha(light['--scrim'])).toBeGreaterThanOrEqual(0.55)
+    expect(alpha(dark['--scrim'])).toBeGreaterThanOrEqual(0.6)
+  })
 })

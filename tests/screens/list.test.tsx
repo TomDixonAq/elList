@@ -442,9 +442,11 @@ describe('useKeyboardInset', () => {
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
     const { unmount } = renderHook(() => useKeyboardInset())
     expect(document.documentElement.style.getPropertyValue('--kb')).toBe('300px')
+    expect(document.documentElement.hasAttribute('data-kb')).toBe(true)
     vv.height = 800
     listeners.resize()
     expect(document.documentElement.style.getPropertyValue('--kb')).toBe('0px')
+    expect(document.documentElement.hasAttribute('data-kb')).toBe(false)
     unmount()
     expect(vv.removeEventListener).toHaveBeenCalled()
     expect(document.documentElement.style.getPropertyValue('--kb')).toBe('')

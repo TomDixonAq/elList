@@ -10,6 +10,7 @@
   --accent-tint: #F6E1DA;
   --accent-tint-ink: #8E2A1E;
   --track: #F2E4DA;
+  --scrim: rgba(36, 18, 14, 0.55);
   --partner: #8A5414;
   --partner-ink: #FFFFFF;
   --danger: #A3241A;
@@ -42,6 +43,7 @@
     --accent-tint: #E0705A2A;
     --accent-tint-ink: #FFB8A6;
     --track: #2F2024;
+    --scrim: rgba(0, 0, 0, 0.6);
     --partner: #E9A24A;
     --partner-ink: #2A1410;
     --danger: #FF9A8A;
@@ -138,8 +140,8 @@ input, textarea, select { font-size: max(16px, 1em); }
 .welcome .loading { margin: 24px 0 0; color: var(--soft); }
 
 /* Sheets (phone): dimmed backdrop, card with 24px top radius, grabber. */
-.msheet-backdrop { position: fixed; inset: 0; background: rgba(36, 18, 14, 0.42); display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
-.msheet { outline: none; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; background: var(--card); color: var(--ink); border-radius: 24px 24px 0 0; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: msheet-up 220ms ease-out; }
+.msheet-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: var(--kb, 0px); background: var(--scrim); animation: msheet-fade 180ms ease-out; display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
+.msheet { outline: none; width: 100%; max-width: 480px; max-height: calc(100% - 12px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); border-radius: 24px 24px 0 0; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: msheet-up 220ms ease-out; }
 .msheet-grabber-zone { display: flex; justify-content: center; padding: 10px 0 6px; margin: 0 -20px; touch-action: none; cursor: grab; }
 .msheet-grabber { width: 40px; height: 5px; border-radius: 999px; background: var(--edge); }
 .msheet-title { margin: 0; font-size: 20px; font-weight: 800; }
@@ -156,7 +158,11 @@ input, textarea, select { font-size: max(16px, 1em); }
 .msheet-field .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .msheet-field .btn:disabled { opacity: 0.5; }
 @keyframes msheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .msheet { outline: none; animation: none; } }
+@keyframes msheet-fade { from { background: transparent; } to { background: var(--scrim); } }
+@media (prefers-reduced-motion: reduce) { .msheet { outline: none; animation: none; } .msheet-backdrop { animation: none; } }
+/* With the keyboard up the home indicator is hidden behind it, so drop that gap. */
+:root[data-kb] .msheet { padding-bottom: 16px; }
+:root[data-kb] .addbar { padding-bottom: 8px; }
 
 /* Choice buttons. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

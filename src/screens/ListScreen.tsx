@@ -8,7 +8,6 @@ import { showToast } from '../components/toastStore'
 import { useOffline } from '../components/useOffline'
 import { useSheets } from '../app/sheets'
 import { useToday } from '../app/useToday'
-import { useKeyboardInset } from '../app/useKeyboardInset'
 import { useStore } from '../data/hooks'
 import { deleteList, renameList, setListShared } from '../data/listOps'
 import { openCount, partnerOf, partnerName } from '../domain/selectors'
@@ -19,7 +18,6 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Waits for the local store, so nothing is drawn from half-loaded data. */
 export function ListScreen() {
-  useKeyboardInset()
   const store = useStore()
   if (!store || store.me === null) return <main className="list-screen" aria-busy="true" />
   return <ListLoaded me={store.me} profiles={store.profiles} lists={store.lists} items={store.items} />

@@ -1,3 +1,4 @@
+import { useKeyboardInset } from './useKeyboardInset'
 import { useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -95,6 +96,7 @@ function Signed({ userId }: { userId: string }) {
 /** Inside the router: routes, the bottom bar (top-level screens only), sheets and toasts. */
 export function Shell() {
   useClearSheetOnLoad()
+  useKeyboardInset()
   const { pathname } = useLocation()
   const bar = pathname === '/' || pathname === '/lists'
   return (

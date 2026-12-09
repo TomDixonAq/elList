@@ -55,6 +55,17 @@ function Probe() {
 }
 
 describe('app shell', () => {
+  it('publishes the keyboard height on every screen, so sheets can sit above it', async () => {
+    const vv = { height: 500, offsetTop: 0, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const { unmount } = render(<MemoryRouter initialEntries={['/']}><Shell /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { level: 1, name: greeting })).toBeInTheDocument()
+    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('300px')
+    unmount()
+    Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
+  })
+
   it('unknown routes land on Today', async () => {
     render(<MemoryRouter initialEntries={['/nowhere/at/all']}><Shell /></MemoryRouter>)
     expect(await screen.findByRole('heading', { level: 1, name: greeting })).toBeInTheDocument()
