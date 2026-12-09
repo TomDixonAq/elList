@@ -42,6 +42,18 @@ describe('Toasts', () => {
     expect(screen.queryByText('Deleted')).not.toBeInTheDocument()
   })
 
+  it('a throwing action still dismisses the toast', () => {
+    render(<Toasts />)
+    act(() => {
+      showToast({ message: 'Boom', action: { label: 'Go', run: () => { throw new Error('x') } } })
+    })
+    const swallow = (e: ErrorEvent) => e.preventDefault()
+    window.addEventListener('error', swallow)
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+    window.removeEventListener('error', swallow)
+    expect(screen.queryByText('Boom')).not.toBeInTheDocument()
+  })
+
   it('a toast disappears after its time', () => {
     render(<Toasts />)
     act(() => {

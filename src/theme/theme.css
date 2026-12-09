@@ -175,7 +175,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 /* Sheets (phone): dimmed backdrop, card with 24px top radius, grabber. */
 .msheet-backdrop { position: fixed; inset: 0; background: rgba(36, 18, 14, 0.42); display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
-.msheet { width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; background: var(--card); color: var(--ink); border-radius: 24px 24px 0 0; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: msheet-up 220ms ease-out; }
+.msheet { outline: none; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; background: var(--card); color: var(--ink); border-radius: 24px 24px 0 0; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; animation: msheet-up 220ms ease-out; }
 .msheet-grabber-zone { display: flex; justify-content: center; padding: 10px 0 6px; margin: 0 -20px; touch-action: none; cursor: grab; }
 .msheet-grabber { width: 40px; height: 5px; border-radius: 999px; background: var(--edge); }
 .msheet-title { margin: 0; font-size: 20px; font-weight: 800; }
@@ -184,7 +184,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .msheet-actions .btn { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; user-select: none; }
 .msheet-actions .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--card); }
 @keyframes msheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .msheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .msheet { outline: none; animation: none; } }
 
 /* Choice buttons. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

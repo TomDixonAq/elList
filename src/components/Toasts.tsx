@@ -33,8 +33,8 @@ export function Toasts() {
               type="button"
               className="toast-btn"
               onClick={() => {
-                t.action!.run()
                 dismissToast(t.id)
+                t.action!.run()
               }}
             >
               {t.action.label}

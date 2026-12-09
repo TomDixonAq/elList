@@ -2,6 +2,9 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 
 const DISMISS_DRAG_PX = 80
 
+/** Open overlays, oldest first. Only the last one answers Escape. */
+const openOverlays: symbol[] = []
+
 /** A bottom sheet over a dimmed backdrop. Backdrop tap, Escape, or dragging the grabber down closes it. */
 export function Sheet({ label, onClose, children }: { label: string; onClose(): void; children: ReactNode }) {
   const onCloseRef = useRef(onClose)
@@ -11,11 +14,23 @@ export function Sheet({ label, onClose, children }: { label: string; onClose(): 
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    const me = Symbol('overlay')
+    openOverlays.push(me)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key === 'Escape' && openOverlays[openOverlays.length - 1] === me) onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      openOverlays.splice(openOverlays.indexOf(me), 1)
+    }
+  }, [])
+
+  // Focus moves into the dialog (unless a child already took it, e.g. autoFocus) and goes back on close.
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    if (panel.current && !panel.current.contains(document.activeElement)) panel.current.focus()
+    return () => previous?.focus?.()
   }, [])
 
   const move = (y: number) => {
@@ -48,6 +63,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose(): 
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div
