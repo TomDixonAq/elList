@@ -4,7 +4,9 @@ import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import '@fontsource/figtree/latin-700.css'
 import '@fontsource/figtree/latin-800.css'
+import { registerSW } from 'virtual:pwa-register'
 import { App } from './app/App'
+import { startAutoUpdate } from './app/pwaUpdate'
 import './theme/theme.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -12,3 +14,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+startAutoUpdate(registerSW)
