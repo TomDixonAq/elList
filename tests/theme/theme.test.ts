@@ -107,4 +107,9 @@ describe('theme', () => {
     expect(rule('.strip-sub')).toMatch(/-webkit-line-clamp:\s*2/)
     expect(rule('.strip')).toMatch(/overflow-x:\s*auto/)
   })
+
+  it('the Today note keeps room for two lines, so Me and Everyone are the same height', () => {
+    expect(rule('.today-note')).toMatch(/line-height:\s*18px/)
+    expect(rule('.today-note')).toMatch(/min-height:\s*36px/)
+  })
 })

@@ -143,6 +143,19 @@ describe('Today', () => {
     expect(screen.queryByText('My secret')).not.toBeInTheDocument()
   })
 
+  it('the explanation line is there in both views, so switching does not move the page', async () => {
+    const user = userEvent.setup()
+    await seed([item('i1', 'Shared job', { assignee_id: B, due_date: todayLocal() })])
+    renderToday()
+    await screen.findByRole('heading', { name: 'Lists' })
+    const note = () => document.querySelector('.today-note')
+    expect(note()).toHaveTextContent('Jobs for you, plus dated jobs for anyone.')
+    await user.click(screen.getByRole('radio', { name: 'Everyone' }))
+    expect(note()).toHaveTextContent('Jobs on shared lists, for both of you. Private lists stay out.')
+    await user.click(screen.getByRole('radio', { name: 'Me' }))
+    expect(note()).toHaveTextContent('Jobs for you, plus dated jobs for anyone.')
+  })
+
   it('an item from the partner\'s private list says "From Alex" (both views)', async () => {
     const user = userEvent.setup()
     await seed([item('i1', 'Pick up parcel', { assignee_id: A, list_id: HIDDEN, due_date: todayLocal() })])

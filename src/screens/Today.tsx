@@ -96,7 +96,8 @@ function TodayLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
           options={[{ value: 'me', label: 'Me' }, { value: 'everyone', label: 'Everyone' }]}
         />
       </div>
-      {view === 'everyone' && <p className="today-note">Jobs on shared lists, for both of you. Private lists stay out.</p>}
+      {/* In both views, at the same height, so switching doesn't move the page. */}
+      <p className="today-note">{view === 'me' ? 'Jobs for you, plus dated jobs for anyone.' : 'Jobs on shared lists, for both of you. Private lists stay out.'}</p>
 
       <ListsStrip me={me} profiles={profiles} lists={lists} items={items} today={today} />
 
