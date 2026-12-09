@@ -1,4 +1,5 @@
 import type { Item, List, Profile } from './types'
+import { isOverdue } from './dates'
 
 export interface TaskOptions {
   completed: boolean
@@ -101,4 +102,28 @@ export function partnerLabel(profiles: Profile[], me: string): string {
 
 export function partnerInitial(profiles: Profile[], me: string): string {
   return partnerOf(profiles, me)?.display_name?.trim().charAt(0).toUpperCase() || '?'
+}
+
+/** The household Shopping list, which always comes first and counts "to get". */
+export const SHOPPING_ID = '00000000-0000-4000-8000-000000000001'
+
+/** Lists as the Lists screen and Today's strip show them: household (Shopping first), mine, then the partner's shared ones. */
+export function groupLists(lists: List[], profiles: Profile[], me: string): { house: List[]; mine: List[]; theirs: List[] } {
+  const partner = partnerOf(profiles, me)
+  const house = sharedLists(lists)
+    .filter((l) => l.is_household)
+    .sort((a, b) => (a.id === SHOPPING_ID ? -1 : b.id === SHOPPING_ID ? 1 : a.name.localeCompare(b.name)))
+  const mine = myLists(lists, me).filter((l) => !l.is_household)
+  const theirs = partner ? sharedLists(lists).filter((l) => !l.is_household && l.owner_id === partner.id) : []
+  return { house, mine, theirs }
+}
+
+/** "3 to get" for Shopping; otherwise "4 open", or "4 open · 1 overdue". */
+export function listCountLabel(list: List, items: Item[], today: string): string {
+  const n = openCount(items, list.id)
+  if (list.id === SHOPPING_ID) return `${n} to get`
+  const late = items.filter(
+    (i) => i.list_id === list.id && i.deleted_at === null && i.completed_at === null && i.due_date !== null && isOverdue(i.due_date, today),
+  ).length
+  return late > 0 ? `${n} open · ${late} overdue` : `${n} open`
 }

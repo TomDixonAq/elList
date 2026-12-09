@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, List, Profile } from '../../src/domain/types'
 import {
-  canEditFully, compareTasks, completedCount, listNameFor, myLists, myTasks, openCount, partnerInitial, partnerLabel, partnerName, partnerOf,
+  SHOPPING_ID, canEditFully, compareTasks, completedCount, groupLists, listCountLabel, listNameFor, myLists, myTasks, openCount, partnerInitial, partnerLabel, partnerName, partnerOf,
   sharedLists, sharedTasks, whoLabel,
 } from '../../src/domain/selectors'
 
@@ -146,5 +146,49 @@ describe('partner helpers', () => {
     expect(partnerInitial([mine, { id: THEM, display_name: 'ana' }], ME)).toBe('A')
     expect(partnerInitial([mine, { id: THEM, display_name: null }], ME)).toBe('?')
     expect(partnerInitial([mine], ME)).toBe('?')
+  })
+})
+
+describe('groupLists', () => {
+  const profiles: Profile[] = [{ id: ME, display_name: 'Sam' }, { id: THEM, display_name: 'Alex' }]
+  const all = [
+    list('todo', { name: 'To do', owner_id: null, is_household: true, is_shared: true }),
+    list(SHOPPING_ID, { name: 'Shopping', owner_id: null, is_household: true, is_shared: true }),
+    list('gifts', { name: 'Gifts' }),
+    list('house', { name: 'House jobs', is_shared: true }),
+    list('garden', { name: 'Garden', owner_id: THEM, is_shared: true }),
+    list('secret', { name: 'Secret', owner_id: THEM, is_shared: false }),
+  ]
+
+  it('household first with Shopping leading, then mine, then the partner shared lists', () => {
+    const g = groupLists(all, profiles, ME)
+    expect(g.house.map((l) => l.name)).toEqual(['Shopping', 'To do'])
+    expect(g.mine.map((l) => l.name)).toEqual(['Gifts', 'House jobs'])
+    expect(g.theirs.map((l) => l.name)).toEqual(['Garden'])
+  })
+
+  it('with no partner profile there are no partner lists', () => {
+    expect(groupLists(all, [{ id: ME, display_name: 'Sam' }], ME).theirs).toEqual([])
+  })
+})
+
+describe('listCountLabel', () => {
+  const todo = list('L', { name: 'To do' })
+  const shop = list(SHOPPING_ID, { name: 'Shopping' })
+
+  it('Shopping counts what is left to get', () => {
+    const items = [item('a', { list_id: SHOPPING_ID }), item('b', { list_id: SHOPPING_ID })]
+    expect(listCountLabel(shop, items, T)).toBe('2 to get')
+  })
+
+  it('other lists count open items, adding overdue ones when there are any', () => {
+    const open = [item('a'), item('b'), item('c')]
+    expect(listCountLabel(todo, open, T)).toBe('3 open')
+    expect(listCountLabel(todo, [...open.slice(1), item('late', { due_date: '2026-12-01' })], T)).toBe('3 open · 1 overdue')
+  })
+
+  it('deleted and completed items are not counted', () => {
+    const items = [item('a'), item('gone', { deleted_at: 'x' }), item('done', { completed_at: 'x', due_date: '2026-12-01' })]
+    expect(listCountLabel(todo, items, T)).toBe('1 open')
   })
 })

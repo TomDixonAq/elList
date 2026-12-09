@@ -3,11 +3,8 @@ import { Icon } from '../components/Icon'
 import { useSheets } from '../app/sheets'
 import { useToday } from '../app/useToday'
 import { useStore } from '../data/hooks'
-import { isOverdue } from '../domain/dates'
-import { myLists, openCount, partnerOf, partnerName, sharedLists } from '../domain/selectors'
+import { SHOPPING_ID, groupLists, listCountLabel, openCount, partnerOf, partnerName } from '../domain/selectors'
 import type { Item, List, Profile } from '../domain/types'
-
-const SHOPPING = '00000000-0000-4000-8000-000000000001'
 
 /** Waits for the local store, so nothing is drawn from half-loaded data. */
 export function Lists() {
@@ -27,20 +24,7 @@ function ListsLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
   const open = (l: List) => navigate(`/list/${l.id}`)
   const newList = () => sheets.open({ sheet: 'newList' })
 
-  const house = sharedLists(lists)
-    .filter((l) => l.is_household)
-    .sort((a, b) => (a.id === SHOPPING ? -1 : b.id === SHOPPING ? 1 : a.name.localeCompare(b.name)))
-  const mine = myLists(lists, me).filter((l) => !l.is_household)
-  const theirs = partner ? sharedLists(lists).filter((l) => !l.is_household && l.owner_id === partner.id) : []
-
-  const houseCount = (l: List): string => {
-    const n = openCount(items, l.id)
-    if (l.id === SHOPPING) return `${n} to get`
-    const late = items.filter(
-      (i) => i.list_id === l.id && i.deleted_at === null && i.completed_at === null && i.due_date !== null && isOverdue(i.due_date, today),
-    ).length
-    return late > 0 ? `${n} open · ${late} overdue` : `${n} open`
-  }
+  const { house, mine, theirs } = groupLists(lists, profiles, me)
 
   const row = (l: List, sub: string, icon: 'lock' | 'people') => (
     <li key={l.id}>
@@ -70,10 +54,10 @@ function ListsLoaded({ me, profiles, lists, items }: { me: string; profiles: Pro
           <h2 className="sec-head">For the house</h2>
           <div className="tiles">
             {house.map((l) => (
-              <button key={l.id} type="button" className={`tile-big${l.id === SHOPPING ? ' filled' : ''}`} onClick={() => open(l)}>
-                <Icon name={l.id === SHOPPING ? 'lists' : 'today'} size={24} />
+              <button key={l.id} type="button" className={`tile-big${l.id === SHOPPING_ID ? ' filled' : ''}`} onClick={() => open(l)}>
+                <Icon name={l.id === SHOPPING_ID ? 'lists' : 'today'} size={24} />
                 <span className="tile-name">{l.name}</span>
-                <span className="tile-sub">{houseCount(l)}</span>
+                <span className="tile-sub">{listCountLabel(l, items, today)}</span>
               </button>
             ))}
           </div>
