@@ -430,6 +430,18 @@ describe('routes', () => {
 })
 
 describe('useKeyboardInset', () => {
+  it('measures from the page height when the browser shrinks innerHeight with the keyboard (Chrome)', () => {
+    const vv = { height: 500, offsetTop: 0, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true })
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 800, configurable: true })
+    const { unmount } = renderHook(() => useKeyboardInset())
+    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('300px')
+    unmount()
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 0, configurable: true })
+    Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
+  })
+
   it('sets --kb from visualViewport and clears it on unmount', () => {
     const listeners: Record<string, () => void> = {}
     const vv = {

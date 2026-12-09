@@ -7,7 +7,9 @@ export function useKeyboardInset(): void {
     if (!vv) return
     const root = document.documentElement
     const update = () => {
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+      // Chrome shrinks innerHeight along with the keyboard; the page height doesn't.
+      const page = Math.max(window.innerHeight, root.clientHeight)
+      const kb = Math.max(0, page - vv.height - vv.offsetTop)
       root.style.setProperty('--kb', `${kb}px`)
       // A real keyboard, not the browser toolbar sliding away.
       root.toggleAttribute('data-kb', kb > 80)

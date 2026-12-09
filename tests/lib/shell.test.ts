@@ -3,6 +3,10 @@ import html from '../../index.html?raw'
 import config from '../../vite.config.ts?raw'
 
 describe('app shell', () => {
+  it('on Android the page shrinks above the keyboard, so sheets and the add bar stay visible', () => {
+    expect(html).toMatch(/<meta name="viewport" content="[^"]*interactive-widget=resizes-content/)
+  })
+
   it('index.html has light and dark theme-color tags', () => {
     const tags = html.match(/<meta name="theme-color"[^>]*>/g) ?? []
     expect(tags).toHaveLength(2)
