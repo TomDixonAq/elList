@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SyncEngine } from '../../src/data/sync'
 
@@ -133,5 +133,35 @@ describe('YouSheet', () => {
     expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(session.signOut).toHaveBeenCalledTimes(2)
+  })
+
+  it('two taps fired without awaiting (nothing waiting) call signOut once', async () => {
+    session.signOut.mockResolvedValue(true)
+    render(<YouSheet onClose={() => {}} />)
+    const button = await screen.findByRole('button', { name: 'Sign out' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await waitFor(() => expect(session.signOut).toHaveBeenCalled())
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(session.signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the error when counting waiting changes fails', async () => {
+    vi.spyOn(db.outbox, 'count').mockRejectedValueOnce(new Error('idb'))
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+  })
+
+  it('after cancelling the confirm sheet, Sign out still works', async () => {
+    await addOutbox(1)
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText("1 change hasn't synced yet and will be lost.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out anyway' }))
+    expect(session.signOut).toHaveBeenCalledTimes(1)
   })
 })

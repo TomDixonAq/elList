@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { db } from '../data/db'
 import { useMe, useProfiles, useSyncStatus } from '../data/hooks'
 import { updateProfile } from '../data/listOps'
@@ -37,25 +37,46 @@ export function YouSheet({ onClose }: { onClose(): void }) {
     }
   }
 
+  // Set synchronously, before any await, so two quick taps can't both get through
+  // (state would still hold the old value until the next render).
+  const busy = useRef(false)
+
+  const failed = () => {
+    busy.current = false
+    setSigningOut(false)
+    setError("Couldn't sign out. Try again.")
+  }
+
   const doSignOut = async () => {
-    if (signingOut) return
+    if (busy.current) return
+    busy.current = true
     setSigningOut(true)
     setWaiting(null)
     setError(null)
     try {
       await signOut({ force: true })
     } catch {
-      setSigningOut(false)
-      setError("Couldn't sign out. Try again.")
+      failed()
     }
   }
 
   const askSignOut = async () => {
-    if (signingOut) return
-    const n = await db.outbox.count()
+    if (busy.current) return
+    busy.current = true
+    setError(null)
+    let n: number
+    try {
+      n = await db.outbox.count()
+    } catch {
+      failed()
+      return
+    }
+    busy.current = false
     if (n > 0) setWaiting(n)
-    else void doSignOut()
+    else await doSignOut()
   }
+
+  const cancelConfirm = () => setWaiting(null)
 
   return (
     <>
@@ -94,7 +115,7 @@ export function YouSheet({ onClose }: { onClose(): void }) {
           body={waiting === 1 ? "1 change hasn't synced yet and will be lost." : `${waiting} changes haven't synced yet and will be lost.`}
           confirmLabel="Sign out anyway"
           onConfirm={() => void doSignOut()}
-          onCancel={() => setWaiting(null)}
+          onCancel={cancelConfirm}
         />
       )}
     </>
