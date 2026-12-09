@@ -101,11 +101,11 @@ describe('Home', () => {
     await user.click(await screen.findByRole('tab', { name: 'Shared' }))
     expect(localStorage.getItem('ellist.homeTab')).toBe('shared')
     const you = (await screen.findByText('Book boiler service')).closest('li')!
-    expect(within(you).getByText('You')).toBeInTheDocument()
-    expect(within(screen.getByText('Pick up prescription').closest('li')!).getByText('Alex')).toBeInTheDocument()
+    expect(within(you).getByText('· You')).toBeInTheDocument()
+    expect(within(screen.getByText('Pick up prescription').closest('li')!).getByText('· Alex')).toBeInTheDocument()
     const bins = screen.getByText('Bins out').closest('li')!
-    expect(within(bins).getByText('Anyone')).toBeInTheDocument()
-    expect(bins).toHaveTextContent('↻')
+    expect(within(bins).getByText('· Anyone')).toBeInTheDocument()
+    expect(within(bins).getByRole('img', { name: /^Repeats/ })).toBeInTheDocument()
   })
 
   it('ticking a task hides it and increments Show completed (n)', async () => {

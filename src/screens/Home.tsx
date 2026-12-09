@@ -61,7 +61,7 @@ export function Home() {
   const openItem = (item: Item) => setOpenId(item.id)
 
   const row = (item: Item) => (
-    <TaskRow key={item.id} item={item} me={who} profiles={profiles} lists={lists} today={today} showWho={shared} onOpen={openItem} />
+    <TaskRow key={item.id} item={item} me={who} profiles={profiles} lists={lists} today={today} variant={shared ? 'everyone' : 'me'} onOpen={openItem} />
   )
 
   const closeMenu = () => {

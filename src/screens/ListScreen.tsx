@@ -45,8 +45,7 @@ export function ListScreen() {
       profiles={profiles}
       lists={lists}
       today={today}
-      showWho
-      showList={false}
+      variant="list"
       onOpen={(i) => setOpenId(i.id)}
     />
   )
