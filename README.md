@@ -8,8 +8,8 @@ elList is built for a phone, with a bottom bar for Today and Lists and a round a
 
 - **Today** greets you by name and has a Me / Everyone switch. Me shows what is yours and what anyone can do: overdue first, then today, coming up and anytime, with finished tasks tucked under a Done toggle. Everyone also shows what your partner (say, Alex) has taken on. Tick a task to finish it, and Undo appears in a toast.
 - **Lists** has the two household lists (Shopping and To do) as tiles, then your private lists and the lists Alex has shared with you.
-- **A list** shows its open items with an add bar at the bottom. The ⋯ menu renames the list or deletes it (after a confirmation). Finished items sit in a collapsible Done section.
-- **Sheets** slide up from the bottom: add a task (list, when, who and repeat), edit a task (tap choices for the day, who and repeat, plus a note and Delete), start a new list (private or shared with the household), and You, to change your display name or sign out.
+- **A list** shows its open items with an add bar at the bottom. The ⋯ menu renames the list, makes it private or shared, or deletes it (after a confirmation). Finished items sit in a collapsible Done section.
+- **Sheets** slide up from the bottom: add a task (list, when, who and repeat), edit a task (tap choices for the day, who and repeat, plus a note and Delete), start a new list (private, or shared with your partner), and You, to change your display name or sign out.
 - It follows the phone's light or dark setting, works offline and shows a strip at the top while offline.
 
 ## Commands

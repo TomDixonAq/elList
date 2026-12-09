@@ -295,7 +295,8 @@ describe('signOut', () => {
     await user.click(await screen.findByRole('button', { name: 'You: settings and sign out' }))
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
-    expect(await totalRows()).toBe(0)
+    // The sign-in screen can appear before the local wipe has finished.
+    await waitFor(async () => expect(await totalRows()).toBe(0))
   })
 
   it('returns to sign-in even if the sign-out call throws', async () => {
