@@ -89,7 +89,7 @@ GitHub Pages is free only for **public** repositories on the GitHub Free plan. T
    - `VITE_SUPABASE_URL`: the Project URL from step 1
    - `VITE_SUPABASE_ANON_KEY`: the anon (publishable) key from step 1
 
-   The deploy fails straight away with a clear message if either one is missing.
+   Paste only the value, such as `https://xyz.supabase.co`, not a whole line like `NEXT_PUBLIC_SUPABASE_URL=https://…` from the Connect dialog's code snippets. The deploy checks both and fails straight away with a clear message if either is missing, malformed, or a secret key.
 3. Under Settings → Pages, set **Source** to **GitHub Actions**.
 4. Push to `main` (or run the "Deploy to GitHub Pages" workflow by hand under Actions). The workflow runs the tests, builds the app and publishes it at `https://<your-github-user>.github.io/<repo-name>/`.
 
