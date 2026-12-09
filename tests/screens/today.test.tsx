@@ -319,8 +319,6 @@ describe('lists strip', () => {
     renderToday()
     const region = await strip()
     expect(headings()[0]).toBe('Lists')
-    const names = within(region).getAllByRole('button').map((b) => b.textContent)
-    expect(names[0]).toBe('See all')
     expect(within(region).getAllByRole('listitem').map((li) => li.querySelector('.strip-name')?.textContent)).toEqual(['Shopping', 'To do', 'Gift ideas', 'Garden', 'New list'])
     expect(within(region).queryByText('Surprise')).toBeNull()
   })
@@ -342,7 +340,7 @@ describe('lists strip', () => {
 
   it('See all opens the Lists tab', async () => {
     renderToday()
-    await userEvent.click(within(await strip()).getByRole('button', { name: 'See all' }))
+    await userEvent.click(within(await strip()).getByRole('link', { name: 'See all lists' }))
     expect(screen.getByTestId('loc')).toHaveTextContent('/lists|')
   })
 
@@ -359,6 +357,21 @@ describe('lists strip', () => {
     const quiet = screen.getByText('Nothing for you today')
     expect(screen.getByRole('region', { name: 'Lists' }).compareDocumentPosition(quiet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: 'Everyone' }))
-    expect(screen.getByRole('region', { name: 'Lists' })).toBeInTheDocument()
+    const quietBoth = screen.getByText('Nothing for either of you today')
+    expect(screen.getByRole('region', { name: 'Lists' }).compareDocumentPosition(quietBoth) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('with no partner yet there are no partner tiles', async () => {
+    await db.profiles.delete(B)
+    renderToday()
+    const region = await strip()
+    expect(within(region).queryByText('Garden')).toBeNull()
+    expect(within(region).getByRole('button', { name: 'New list' })).toBeInTheDocument()
+  })
+
+  it('a partner without a display name is "Your partner"', async () => {
+    await db.profiles.put({ id: B, display_name: null })
+    renderToday()
+    expect(within(await strip()).getByRole('button', { name: /Garden/ })).toHaveTextContent("Your partner's · 0 open")
   })
 })

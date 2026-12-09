@@ -102,6 +102,9 @@ describe('theme', () => {
     expect(rule('.strip > li')).toMatch(/flex:\s*none/)
     expect(rule('.strip-name')).toMatch(/-webkit-line-clamp:\s*2/)
     expect(rule('.strip-name')).toMatch(/overflow-wrap:\s*anywhere/)
+    // A long partner name in "<Name>'s · 2 open" wraps inside the tile too.
+    expect(rule('.strip-sub')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(rule('.strip-sub')).toMatch(/-webkit-line-clamp:\s*2/)
     expect(rule('.strip')).toMatch(/overflow-x:\s*auto/)
   })
 })

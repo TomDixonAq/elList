@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Icon, type IconName } from './Icon'
 import { useSheets } from '../app/sheets'
 import { SHOPPING_ID, groupLists, listCountLabel, partnerLabel } from '../domain/selectors'
@@ -29,9 +29,9 @@ export function ListsStrip({ me, profiles, lists, items, today }: { me: string; 
     <section className="strip-sec" aria-label="Lists">
       <div className="strip-head">
         <h2 className="sec-head">Lists</h2>
-        <button type="button" className="strip-all" onClick={() => navigate('/lists')}>
+        <Link to="/lists" className="strip-all" aria-label="See all lists">
           See all
-        </button>
+        </Link>
       </div>
       <ul className="strip">
         {house.map((l) => tile(l, listCountLabel(l, items, today), l.id === SHOPPING_ID ? 'lists' : 'today'))}
