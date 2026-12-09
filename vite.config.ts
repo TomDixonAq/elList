@@ -17,8 +17,8 @@ export default defineConfig({
         short_name: 'elList',
         description: 'Shared lists for two',
         display: 'standalone',
-        theme_color: '#a8382a',
-        background_color: '#f3e3d6',
+        theme_color: '#FBF5EF',
+        background_color: '#FBF5EF',
         // Relative to the manifest, so they follow `base` (e.g. /repo-name/).
         start_url: './',
         scope: './',
@@ -30,7 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         navigateFallback: 'index.html',
         // No runtime caching: Supabase (*.supabase.co) is cross-origin and is never cached.
       },

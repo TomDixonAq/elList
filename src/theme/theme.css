@@ -1,54 +1,68 @@
 :root {
-  --bg: linear-gradient(180deg, #f6e8dc 0%, #f0dccd 100%);
-  --card: #fffaf5cc;
-  --ink: #3a1c16;
-  --soft: #8f6457;
-  --accent: #a8382a;
-  --accent-ink: #ffffff;
-  --accent-strong: #7a2418;
-  --chip: #efcfc4;
-  --chipink: #7a2418;
-  --line: #ecd3c6;
-  --leaf: #c9573a;
-  --leaf2: #d98a3d;
-  --fab-shadow: 0 6px 16px rgba(58, 28, 22, 0.25);
+  --bg: #FBF5EF;
+  --card: #FFFFFF;
+  --edge: #F1E3DA;
+  --divider: #F3E7E0;
+  --ink: #2E1712;
+  --soft: #8A5E52;
+  --accent: #A8382A;
+  --accent-ink: #FFFFFF;
+  --accent-tint: #F6E1DA;
+  --accent-tint-ink: #8E2A1E;
+  --track: #F2E4DA;
+  --partner: #8A5414;
+  --partner-ink: #FFFFFF;
+  --danger: #A3241A;
+  --leaf: #C9573A;
+  --leaf2: #D98A3D;
+  /* Legacy names, still used by older component classes. */
+  --line: var(--edge);
+  --chip: var(--accent-tint);
+  --chipink: var(--accent-tint-ink);
+  --sheet: var(--card);
+  --accent-strong: #7A2418;
+  --fab-shadow: 0 6px 16px rgba(46, 23, 18, 0.25);
   --glow: none;
-  --danger: #a3241a;
-  /* Solid surfaces for things that sit over content (sheet, offline strip). */
-  --sheet: #fbf3ec;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: radial-gradient(120% 70% at 80% 0%, #4a2530 0%, #24161a 55%, #160d10 100%);
-    --card: #ffffff10;
-    --ink: #f3e1db;
-    --soft: #c4a39a;
-    --accent: #e0705a;
-    --accent-ink: #2a1410;
-    --accent-strong: #ffb8a6;
-    --chip: #e0705a2a;
-    --chipink: #ffb8a6;
-    --line: #ffffff1c;
-    --leaf: #e0705a;
-    --leaf2: #e9a24a;
-    --fab-shadow: 0 0 22px #e0705a77;
-    --glow: drop-shadow(0 0 8px #e0705a88);
-    --danger: #ff9a8a;
-    --sheet: #2b1a1f;
+    --bg: #1C1114;
+    --card: #2A1B1F;
+    --edge: #3A2A2E;
+    --divider: #34252A;
+    --ink: #F3E1DB;
+    --soft: #C4A39A;
+    --accent: #E0705A;
+    --accent-ink: #2A1410;
+    --accent-tint: #E0705A2A;
+    --accent-tint-ink: #FFB8A6;
+    --track: #2F2024;
+    --partner: #E9A24A;
+    --partner-ink: #2A1410;
+    --danger: #FF9A8A;
+    --leaf: #E0705A;
+    --leaf2: #E9A24A;
+    --accent-strong: #FFB8A6;
+    --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; }
+html, body { margin: 0; min-height: 100%; overscroll-behavior: none; }
 body {
-  background: var(--bg) fixed;
+  background: var(--bg);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: 'Figtree', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
-button { font: inherit; color: inherit; cursor: pointer; }
+button { font: inherit; color: inherit; cursor: pointer; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+input, textarea, select { font-size: max(16px, 1em); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
