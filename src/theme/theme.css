@@ -15,7 +15,7 @@
   --danger: #A3241A;
   --leaf: #C9573A;
   --leaf2: #D98A3D;
-  /* Legacy names, still used by older component classes. */
+  /* Older token names, still used by the welcome screen, cards and task rows. */
   --line: var(--edge);
   --chip: var(--accent-tint);
   --chipink: var(--accent-tint-ink);
@@ -46,6 +46,7 @@
     --leaf2: #E9A24A;
     --accent-strong: #FFB8A6;
     --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    --glow: drop-shadow(0 0 8px #e0705a88);
     color-scheme: dark;
   }
 }
@@ -71,25 +72,8 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 .deco { position: absolute; pointer-events: none; filter: var(--glow); }
 
-
-
 .card { background: var(--card); border-radius: 16px; padding: 4px 12px; border: 1px solid var(--line); list-style: none; margin: 0; }
 .empty { font-size: 13px; color: var(--soft); padding: 10px 0; margin: 0; }
-
-.row { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
-.row:last-child { border-bottom: none; }
-.box { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); background: transparent; padding: 0; flex: none; color: var(--accent-ink); font-size: 12px; line-height: 1; }
-.box.done { background: var(--accent); }
-.row .grow { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; overflow-wrap: anywhere; }
-.row.completed .grow { text-decoration: line-through; color: var(--soft); }
-.listname { display: block; font-size: 11px; color: var(--soft); }
-.chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--chipink); font-weight: 600; white-space: nowrap; }
-.chip.overdue { background: var(--accent); color: var(--accent-ink); }
-.by { font-size: 11px; color: var(--soft); }
-.who { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
-
-.more { display: block; margin: 10px auto 0; background: none; border: 0; font-size: 12px; color: var(--accent); font-weight: 600; }
-
 
 /* A list */
 .list-screen { position: relative; max-width: 480px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom) + var(--kb, 0px)); min-height: 100vh; }
@@ -170,7 +154,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 /* Choice buttons. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; user-select: none; }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .segmented { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--track); }
 .segment { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--soft); font-size: 15px; font-weight: 700; user-select: none; }
@@ -286,7 +270,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .isheet-tick.filled .trow-circle { background: var(--accent); }
 .isheet-text { flex: 1; min-width: 0; margin: 0; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
 .isheet-sub { margin: 0 0 0 34px; font-size: 13px; color: var(--soft); }
-.isheet-sub a { color: var(--accent); font-weight: 600; padding: 14px 4px; margin: -14px -4px; }
+.isheet-sub a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 600; }
 .isheet-rows { margin-top: 12px; border-top: 1px solid var(--divider); }
 .isheet-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border-bottom: 1px solid var(--divider); }
 .isheet-label { flex: none; width: 64px; font-size: 14px; font-weight: 700; color: var(--soft); }
