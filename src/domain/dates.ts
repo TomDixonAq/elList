@@ -18,6 +18,13 @@ export function toDateString(d: Date): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
 }
 
+/** The date n days after the given YYYY-MM-DD. */
+export function addDays(date: string, n: number): string {
+  const d = parseDate(date)
+  d.setUTCDate(d.getUTCDate() + n)
+  return toDateString(d)
+}
+
 /** Whole days from a to b (b - a). */
 export function daysBetween(a: string, b: string): number {
   return Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 86_400_000)

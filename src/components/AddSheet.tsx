@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../data/hooks'
 import { addItem } from '../data/mutations'
-import { formatDue, nextSaturday, parseDate, toDateString, todayLocal } from '../domain/dates'
+import { addDays, formatDue, nextSaturday, todayLocal } from '../domain/dates'
 import { partnerOf } from '../domain/selectors'
 import type { Repeat, RepeatAssign } from '../domain/types'
 import { ChipGroup, Segmented } from './Choice'
 import { Icon } from './Icon'
+import { openDatePicker } from './openDatePicker'
 import { Sheet } from './Sheet'
 import { showToast } from './toastStore'
 
@@ -23,12 +24,6 @@ const REPEATS: { value: RepeatChoice; label: string }[] = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'yearly', label: 'Yearly' },
 ]
-
-function plusDays(date: string, n: number): string {
-  const d = parseDate(date)
-  d.setUTCDate(d.getUTCDate() + n)
-  return toDateString(d)
-}
 
 /** The centre +: type, press Add or Enter, keep typing. The sheet stays open between adds. */
 export function AddSheet({ onClose }: { onClose(): void }) {
@@ -62,7 +57,7 @@ export function AddSheet({ onClose }: { onClose(): void }) {
   const sat = nextSaturday(today)
   const dueDate =
     when === 'today' ? today
-    : when === 'tomorrow' ? plusDays(today, 1)
+    : when === 'tomorrow' ? addDays(today, 1)
     : when === 'saturday' ? sat.date
     : when === 'pick' ? picked
     : null
@@ -72,14 +67,7 @@ export function AddSheet({ onClose }: { onClose(): void }) {
 
   const chooseWhen = (v: When | null) => {
     if (v === 'pick') {
-      const input = dateInput.current
-      if (!input) return
-      try {
-        if (typeof input.showPicker === 'function') input.showPicker()
-        else input.focus()
-      } catch {
-        input.focus()
-      }
+      openDatePicker(dateInput.current)
       return
     }
     setWhen(v)

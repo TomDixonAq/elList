@@ -240,7 +240,7 @@ describe('Today', () => {
     renderToday()
     await user.click(await screen.findByText('Book boiler service'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Book boiler service')
+    expect(screen.getByRole('textbox', { name: 'Item' })).toHaveValue('Book boiler service')
   })
 
   it('my initial opens the You sheet', async () => {

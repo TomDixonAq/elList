@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import type { SyncEngine } from '../../src/data/sync'
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
+const mutations = vi.hoisted(() => ({ patchItem: vi.fn() }))
+vi.mock('../../src/data/mutations', async (orig) => {
+  const real = await orig<typeof import('../../src/data/mutations')>()
+  mutations.patchItem.mockImplementation(real.patchItem)
+  return { ...real, patchItem: mutations.patchItem }
+})
 
 import { db } from '../../src/data/db'
 import { setEngineForTests } from '../../src/data/hooks'
+import { ItemSheet } from '../../src/components/ItemSheet'
+import { resetToastsForTests } from '../../src/components/toastStore'
+import { Toasts } from '../../src/components/Toasts'
+import { nextSaturday, parseDate, toDateString, todayLocal } from '../../src/domain/dates'
 import type { Item, List } from '../../src/domain/types'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -32,50 +42,299 @@ const item = (id: string, text: string, over: Partial<Item> = {}): Item => ({
   updated_at: 't', deleted_at: null, ...over,
 })
 
+const tomorrow = () => {
+  const d = parseDate(todayLocal())
+  d.setUTCDate(d.getUTCDate() + 1)
+  return toDateString(d)
+}
+
+function Probe() {
+  const loc = useLocation()
+  const type = useNavigationType()
+  return <div data-testid="probe">{`${loc.pathname}|${type}|${JSON.stringify(loc.state)}`}</div>
+}
+
+function renderSheet(id: string, onClose = vi.fn(), path = '/') {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="*" element={<ItemSheet itemId={id} onClose={onClose} />} />
+      </Routes>
+      <Probe />
+      <Toasts />
+    </MemoryRouter>,
+  )
+  return onClose
+}
+
+const dialog = async () => within(await screen.findByRole('dialog', { name: 'Item details' }))
+const stored = async (id: string) => (await db.items.get(id))!
+
 beforeEach(async () => {
   vi.clearAllMocks()
+  resetToastsForTests()
   await Promise.all(db.tables.map((t) => t.clear()))
   engine.subscribe.mockReturnValue(() => {})
   engine.syncNow.mockResolvedValue(undefined)
   setEngineForTests(engine as unknown as SyncEngine)
   await db.meta.put({ key: 'userId', value: A })
   await db.profiles.bulkPut([{ id: A, display_name: 'Sam' }, { id: B, display_name: 'Alex' }])
-  await db.lists.bulkPut([list(MINE, 'Gift ideas', { owner_id: A, is_shared: true })])
+  await db.lists.bulkPut([list(MINE, 'House jobs', { owner_id: A, is_shared: true })])
   await db.items.bulkPut([
     item('i1', 'Wrap paper'),
-    item('i4', 'From partner', { list_id: HIDDEN, assignee_id: A, note: 'hello' }),
+    item('i2', 'Hoover stairs', { due_date: '2030-01-05', repeat: 'weekly', assignee_id: B }),
+    item('i3', 'Done thing', { completed_at: '2026-01-02T00:00:00Z', completed_by: A }),
+    item('i4', 'From partner', { list_id: HIDDEN, assignee_id: A, note: 'hello', created_by: B, due_date: '2030-01-05', repeat: 'daily' }),
   ])
 })
 
-describe('ItemSheet on a partner-private item', () => {
-  it('only allows the note, hides Delete, and has no Open list link', async () => {
-    const { ItemSheet } = await import('../../src/components/ItemSheet')
+describe('ItemSheet', () => {
+  it('shows the text large and "In House jobs · added by you"', async () => {
+    renderSheet('i1')
+    const dlg = await dialog()
+    expect(dlg.getByRole('textbox', { name: 'Item' })).toHaveValue('Wrap paper')
+    expect(dlg.getByText(/^In /).closest('p')).toHaveTextContent('In House jobs · added by you')
+  })
+
+  it('for an item whose list is not stored: "From Alex"', async () => {
+    renderSheet('i4')
+    const dlg = await dialog()
+    expect(dlg.getByText('From Alex')).toBeInTheDocument()
+    expect(dlg.queryByText(/^In /)).not.toBeInTheDocument()
+    expect(dlg.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('the list name is a link that opens the list, passing { from: "today" } when opened from Today', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <ItemSheet itemId="i4" onClose={() => {}} />
-      </MemoryRouter>,
-    )
-    const dlg = within(await screen.findByRole('dialog'))
-    expect(dlg.getByRole('textbox', { name: 'Text' })).toBeDisabled()
-    expect(dlg.getByRole('combobox', { name: 'Assignee' })).toBeDisabled()
-    expect(dlg.getByLabelText('Due date')).toBeDisabled()
+    renderSheet('i1', vi.fn(), '/')
+    const link = (await dialog()).getByRole('link', { name: 'House jobs' })
+    expect(link).toHaveAttribute('href', `/list/${MINE}`)
+    await user.click(link)
+    expect(screen.getByTestId('probe')).toHaveTextContent(`/list/${MINE}|REPLACE|{"from":"today"}`)
+  })
+
+  it('opening the list from anywhere else replaces the entry without a from', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1', vi.fn(), '/lists')
+    await user.click((await dialog()).getByRole('link', { name: 'House jobs' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent(`/list/${MINE}|REPLACE|null`)
+  })
+
+  it('the large tick completes the item with an Undo toast and closes the sheet', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i1')
+    await user.click((await dialog()).getByRole('button', { name: 'Complete Wrap paper' }))
+    await waitFor(async () => expect((await stored('i1')).completed_at).not.toBeNull())
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Done: Wrap paper')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect((await stored('i1')).completed_at).toBeNull())
+  })
+
+  it('on a ticked item the tick unticks and the sheet stays open', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i3')
+    await user.click((await dialog()).getByRole('button', { name: 'Mark Done thing not done' }))
+    await waitFor(async () => expect((await stored('i3')).completed_at).toBeNull())
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('text saves on blur and on Enter, not while typing; empty text restores the old text', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const field = (await dialog()).getByRole('textbox', { name: 'Item' })
+    await user.clear(field)
+    await user.type(field, 'Wrap paper roll')
+    expect((await stored('i1')).text).toBe('Wrap paper')
+    await user.tab()
+    await waitFor(async () => expect((await stored('i1')).text).toBe('Wrap paper roll'))
+
+    await user.click(field)
+    await user.type(field, ' 2{Enter}')
+    await waitFor(async () => expect((await stored('i1')).text).toBe('Wrap paper roll 2'))
+    expect(mutations.patchItem).toHaveBeenCalledTimes(2)
+
+    await user.clear(field)
+    await user.tab()
+    expect(field).toHaveValue('Wrap paper roll 2')
+    expect((await stored('i1')).text).toBe('Wrap paper roll 2')
+  })
+
+  it('Who buttons save assignee_id (Anyone → null, Me → me, Alex → partner)', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const who = within((await dialog()).getByRole('group', { name: 'Who' }))
+    expect(who.getByRole('button', { name: 'Anyone' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(who.getByRole('button', { name: 'Me' }))
+    await waitFor(async () => expect((await stored('i1')).assignee_id).toBe(A))
+    expect(who.getByRole('button', { name: 'Me' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(who.getByRole('button', { name: 'Alex' }))
+    await waitFor(async () => expect((await stored('i1')).assignee_id).toBe(B))
+    await user.click(who.getByRole('button', { name: 'Anyone' }))
+    await waitFor(async () => expect((await stored('i1')).assignee_id).toBeNull())
+  })
+
+  it('without a date, When offers Today, Tomorrow, Saturday, Pick and saves the chosen day', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const when = within((await dialog()).getByRole('group', { name: 'When' }))
+    const sat = nextSaturday(todayLocal())
+    for (const n of ['Today', 'Tomorrow', sat.label, 'Pick']) expect(when.getByRole('button', { name: n })).toBeInTheDocument()
+    await user.click(when.getByRole('button', { name: 'Tomorrow' }))
+    await waitFor(async () => expect((await stored('i1')).due_date).toBe(tomorrow()))
+  })
+
+  it('Pick opens the date input, and a picked date is saved', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const dlg = await dialog()
+    const input = dlg.getByLabelText('Pick a date')
+    const show = vi.fn()
+    ;(input as HTMLInputElement).showPicker = show
+    await user.click(dlg.getByRole('button', { name: 'Pick' }))
+    expect(show).toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '2030-02-03' } })
+    await waitFor(async () => expect((await stored('i1')).due_date).toBe('2030-02-03'))
+  })
+
+  it('with a date, When shows a date pill and a clear ×; clearing also clears the repeat', async () => {
+    const user = userEvent.setup()
+    renderSheet('i2')
+    const dlg = await dialog()
+    expect(dlg.getByRole('button', { name: 'Sat 5 Jan' })).toBeInTheDocument()
+    expect(dlg.queryByRole('button', { name: 'Tomorrow' })).not.toBeInTheDocument()
+    await user.click(dlg.getByRole('button', { name: 'Clear date' }))
+    await waitFor(async () => {
+      const s = await stored('i2')
+      expect(s.due_date).toBeNull()
+      expect(s.repeat).toBeNull()
+    })
+    expect(await dlg.findByRole('button', { name: 'Tomorrow' })).toBeInTheDocument()
+  })
+
+  it('Repeat offers Never, Daily, Weekly and More… revealing Fortnightly, Monthly, Yearly', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const dlg = await dialog()
+    const rep = within(dlg.getByRole('group', { name: 'Repeat' }))
+    for (const n of ['Never', 'Daily', 'Weekly', 'More…']) expect(rep.getByRole('button', { name: n })).toBeInTheDocument()
+    for (const n of ['Fortnightly', 'Monthly', 'Yearly']) expect(dlg.queryByRole('button', { name: n })).not.toBeInTheDocument()
+    await user.click(rep.getByRole('button', { name: 'More…' }))
+    await user.click(dlg.getByRole('button', { name: 'Monthly' }))
+    // no date: choosing a repeat sets today
+    await waitFor(async () => {
+      const s = await stored('i1')
+      expect(s.repeat).toBe('monthly')
+      expect(s.due_date).toBe(todayLocal())
+    })
+  })
+
+  it('choosing Never clears the repeat and keeps the date', async () => {
+    const user = userEvent.setup()
+    renderSheet('i2')
+    const rep = within((await dialog()).getByRole('group', { name: 'Repeat' }))
+    expect(rep.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(rep.getByRole('button', { name: 'Never' }))
+    await waitFor(async () => expect((await stored('i2')).repeat).toBeNull())
+    expect((await stored('i2')).due_date).toBe('2030-01-05')
+  })
+
+  it('Next time shows only with a repeat and a person and saves repeat_assign', async () => {
+    const user = userEvent.setup()
+    renderSheet('i2')
+    const dlg = await dialog()
+    const next = within(dlg.getByRole('radiogroup', { name: 'Next time' }))
+    expect(next.getByRole('radio', { name: 'Alex again' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(next.getByRole('radio', { name: 'Anyone' }))
+    await waitFor(async () => expect((await stored('i2')).repeat_assign).toBe('anyone'))
+    await user.click(within(dlg.getByRole('group', { name: 'Who' })).getByRole('button', { name: 'Anyone' }))
+    await waitFor(() => expect(dlg.queryByRole('radiogroup', { name: 'Next time' })).not.toBeInTheDocument())
+  })
+
+  it('Next time is hidden without a repeat', async () => {
+    renderSheet('i1')
+    await dialog()
+    expect(screen.queryByRole('radiogroup', { name: 'Next time' })).not.toBeInTheDocument()
+  })
+
+  it('note saves on blur', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const note = (await dialog()).getByRole('textbox', { name: 'Note' })
+    await user.type(note, 'Use the red one')
+    expect((await stored('i1')).note).toBeNull()
+    await user.tab()
+    await waitFor(async () => expect((await stored('i1')).note).toBe('Use the red one'))
+  })
+
+  it('a failed save shows "Couldn\'t save that change."', async () => {
+    const user = userEvent.setup()
+    mutations.patchItem.mockRejectedValueOnce(new Error('nope'))
+    renderSheet('i1')
+    await user.click(within((await dialog()).getByRole('group', { name: 'Who' })).getByRole('button', { name: 'Me' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that change.")
+  })
+
+  it('Delete asks in a confirm sheet, then deletes and closes', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i1')
+    await user.click((await dialog()).getByRole('button', { name: 'Delete' }))
+    const confirm = within(await screen.findByRole('dialog', { name: /Delete/ }))
+    expect((await stored('i1')).deleted_at).toBeNull()
+    await user.click(confirm.getByRole('button', { name: 'Delete' }))
+    await waitFor(async () => expect((await stored('i1')).deleted_at).not.toBeNull())
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancel keeps it', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i1')
+    await user.click((await dialog()).getByRole('button', { name: 'Delete' }))
+    const confirm = within(await screen.findByRole('dialog', { name: /Delete/ }))
+    await user.click(confirm.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: /Delete/ })).not.toBeInTheDocument()
+    expect((await stored('i1')).deleted_at).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('Done closes', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i1')
+    await user.click((await dialog()).getByRole('button', { name: 'Done' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('tapping the backdrop closes', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i1')
+    await dialog()
+    await user.click(screen.getByTestId('sheet-backdrop'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('partner-private item: only the tick and note are editable; other rows are plain text; no Delete', async () => {
+    const user = userEvent.setup()
+    const onClose = renderSheet('i4')
+    const dlg = await dialog()
+    expect(dlg.getByText('From Alex')).toBeInTheDocument()
+    // plain text, not controls
+    expect(dlg.queryByRole('textbox', { name: 'Item' })).not.toBeInTheDocument()
+    expect(dlg.getByRole('heading', { name: 'From partner' })).toBeInTheDocument()
+    expect(dlg.queryByRole('group')).not.toBeInTheDocument()
+    expect(dlg.queryByRole('radiogroup')).not.toBeInTheDocument()
     expect(dlg.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
-    expect(dlg.queryByRole('link', { name: 'Open list' })).not.toBeInTheDocument()
+    expect(dlg.queryByRole('button', { name: 'Clear date' })).not.toBeInTheDocument()
+    expect(dlg.getByText('You')).toBeInTheDocument()
+    expect(dlg.getByText('Daily')).toBeInTheDocument()
+    // the note is editable
     const note = dlg.getByRole('textbox', { name: 'Note' })
     expect(note).toBeEnabled()
     await user.type(note, '!')
     await user.tab()
-    expect((await db.items.get('i4'))!.note).toBe('hello!')
-  })
-
-  it('shows an Open list link when the list is local', async () => {
-    const { ItemSheet } = await import('../../src/components/ItemSheet')
-    render(
-      <MemoryRouter>
-        <ItemSheet itemId="i1" onClose={() => {}} />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByRole('link', { name: 'Open list' })).toHaveAttribute('href', `/list/${MINE}`)
+    await waitFor(async () => expect((await stored('i4')).note).toBe('hello!'))
+    // so is the tick
+    await user.click(dlg.getByRole('button', { name: 'Complete From partner' }))
+    await waitFor(async () => expect((await stored('i4')).completed_at).not.toBeNull())
+    expect(onClose).toHaveBeenCalled()
   })
 })
