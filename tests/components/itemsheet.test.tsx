@@ -120,6 +120,13 @@ describe('ItemSheet', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent(`/list/${MINE}|REPLACE|null`)
   })
 
+  it('on its own list the list name is plain text, not a link', async () => {
+    renderSheet('i1', vi.fn(), `/list/${MINE}`)
+    const dlg = await dialog()
+    expect(dlg.getByText(/^In /).closest('p')).toHaveTextContent('In House jobs · added by you')
+    expect(dlg.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('the large tick completes the item with an Undo toast and closes the sheet', async () => {
     const user = userEvent.setup()
     const onClose = renderSheet('i1')

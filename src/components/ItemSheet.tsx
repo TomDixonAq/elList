@@ -217,13 +217,18 @@ function ItemSheetBody({
             {listName !== null ? (
               <>
                 In{' '}
-                <Link
-                  to={`/list/${item.list_id}`}
-                  replace
-                  state={location.pathname === '/' ? { from: 'today' } : undefined}
-                >
-                  {listName}
-                </Link>{' '}
+                {/* Already on this list: a link would only add a second copy of it to history. */}
+                {location.pathname === `/list/${item.list_id}` ? (
+                  listName
+                ) : (
+                  <Link
+                    to={`/list/${item.list_id}`}
+                    replace
+                    state={location.pathname === '/' ? { from: 'today' } : undefined}
+                  >
+                    {listName}
+                  </Link>
+                )}{' '}
                 · added by {addedBy}
               </>
             ) : (

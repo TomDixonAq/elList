@@ -45,7 +45,7 @@ const item = (id: string, text: string, over: Partial<Item> = {}): Item => ({
 
 function Where() {
   const l = useLocation()
-  return <p data-testid="loc">{l.pathname}</p>
+  return <p data-testid="loc" data-state={JSON.stringify(l.state)}>{l.pathname}</p>
 }
 function GoBack() {
   const navigate = useNavigate()
@@ -57,7 +57,7 @@ function renderAt(entries: Array<string | { pathname: string; state?: unknown }>
       <Routes>
         <Route path="/list/:id" element={<><ListScreen /><SheetHost /><Where /><GoBack /><Toasts /></>} />
         <Route path="/list/:id/settings" element={<Navigate to={`/list/${MINE}`} replace />} />
-        <Route path="*" element={<Where />} />
+        <Route path="*" element={<><Where /><GoBack /></>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -281,6 +281,48 @@ describe('delete confirm and history', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByTestId('loc')).toHaveTextContent(`/list/${MINE}`)
     expect(listOps.deleteList).not.toHaveBeenCalled()
+  })
+
+  it('the confirm entry is marked as opened in the app, so a reload goes back to the list', async () => {
+    const user = userEvent.setup()
+    renderAt(['/lists', `/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await screen.findByRole('dialog')
+    expect(JSON.parse(screen.getByTestId('loc').dataset.state!)).toMatchObject({ confirm: 'deleteList', opened: true })
+  })
+
+  it('deleting a list opened from Lists lands on Lists, and one back leaves Lists', async () => {
+    const user = userEvent.setup()
+    renderAt(['/start', '/lists', `/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/lists'))
+    await user.click(screen.getByRole('button', { name: 'history back' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/start')
+  })
+
+  it('deleting a list opened from Today lands on Lists, and one back goes to Today', async () => {
+    const user = userEvent.setup()
+    renderAt(['/', { pathname: `/list/${MINE}`, state: { from: 'today' } }])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/lists'))
+    await user.click(screen.getByRole('button', { name: 'history back' }))
+    expect(screen.getByTestId('loc').textContent).toBe('/')
+  })
+
+  it('deleting a list opened directly lands on Lists with nothing behind it', async () => {
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.click(await screen.findByRole('button', { name: 'List actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete list…' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/lists'))
+    await user.click(screen.getByRole('button', { name: 'history back' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/lists')
   })
 
   it('Cancel on the confirm goes back one entry', async () => {

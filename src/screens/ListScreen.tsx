@@ -36,6 +36,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState('')
+  const [leaving, setLeaving] = useState(false)
   const menuWrap = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -54,9 +55,15 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
     }
   }, [menuOpen])
 
-  const locState = location.state as { from?: string; confirm?: string } | null
+  const locState = location.state as { from?: string; confirm?: string; listFirst?: true } | null
   const confirmDelete = locState?.confirm === 'deleteList'
   const fromToday = locState?.from === 'today'
+
+  // After deleting a list that wasn't opened from Lists: once back on the list's
+  // own entry (the confirm closed), swap it for Lists so back never finds it.
+  useEffect(() => {
+    if (leaving && !confirmDelete) navigate('/lists', { replace: true })
+  }, [leaving, confirmDelete, navigate])
   const backLabel = fromToday ? 'Today' : 'Lists'
   // A key of "default" is the first entry: nothing inside the app to go back to.
   const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/lists', { replace: true }))
@@ -67,6 +74,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
     </button>
   )
 
+  if (leaving) return <main className="list-screen" aria-busy="true" />
   const list = lists.find((l) => l.id === id && l.deleted_at === null)
   if (!list) {
     return (
@@ -134,10 +142,17 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
   const doDelete = async () => {
     try {
       await deleteList(list.id)
-      navigate('/lists', { replace: true })
     } catch {
       navigate(-1) // close the confirm, stay on the list
       fail()
+      return
+    }
+    // Leave past the confirm and the deleted list. Opened from Lists, that is
+    // where two steps back lands; otherwise step back to the list and replace it.
+    if (!fromToday && !locState?.listFirst) navigate(-2)
+    else {
+      setLeaving(true)
+      navigate(-1)
     }
   }
 
@@ -193,7 +208,15 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
                     disabled={offline}
                     onClick={() => {
                       setMenuOpen(false)
-                      navigate(location.pathname, { state: { ...locState, confirm: 'deleteList' } })
+                      navigate(location.pathname, {
+                        state: {
+                          ...locState,
+                          confirm: 'deleteList',
+                          opened: true,
+                          // The list is the first entry: there is no Lists behind it to go back to.
+                          ...(location.key === 'default' ? { listFirst: true } : {}),
+                        },
+                      })
                     }}
                   >
                     Delete list…
