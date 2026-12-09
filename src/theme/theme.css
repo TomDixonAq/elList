@@ -262,3 +262,17 @@ input, textarea, select { font-size: max(16px, 1em); }
 .choice-text { display: flex; flex-direction: column; gap: 2px; }
 .choice-title { font-size: 16px; font-weight: 700; }
 .choice-body { font-size: 13px; color: var(--soft); }
+
+/* Add sheet */
+.addsheet { display: flex; flex-direction: column; gap: 10px; }
+.addsheet-text { font: inherit; font-size: max(18px, 1em); font-weight: 600; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); }
+.addsheet .choice-label { margin-top: 4px; }
+.chips-scroll { margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.chips-scroll::-webkit-scrollbar { display: none; }
+.chips-scroll .chips { flex-wrap: nowrap; width: max-content; }
+.addsheet-repeat { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px; border: 0; border-top: 1px solid var(--divider); background: none; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; }
+.addsheet-repeat-label { flex: 1; }
+.addsheet-repeat-value { color: var(--soft); font-weight: 500; }
+.addsheet-repeat svg:last-child { color: var(--soft); }
+.addsheet-add { min-height: 52px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; margin-top: 4px; }
+.addsheet-add:disabled { opacity: 0.5; }
