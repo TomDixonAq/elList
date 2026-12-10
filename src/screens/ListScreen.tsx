@@ -10,10 +10,9 @@ import { useSheets } from '../app/sheets'
 import { useToday } from '../app/useToday'
 import { useStore } from '../data/hooks'
 import { deleteList, renameList, setListShared } from '../data/listOps'
-import { openCount, partnerOf, partnerName } from '../domain/selectors'
+import { compareTasks, openCount, partnerOf, partnerName } from '../domain/selectors'
 import type { Item, List, Profile } from '../domain/types'
 
-const byCreated = (a: Item, b: Item) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0)
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Waits for the local store, so nothing is drawn from half-loaded data. */
@@ -102,7 +101,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
       : `${cap(pname)}'s list`
 
   const mine = items.filter((i) => i.list_id === list.id && i.deleted_at === null)
-  const open = mine.filter((i) => i.completed_at === null).sort(byCreated)
+  const open = mine.filter((i) => i.completed_at === null).sort(compareTasks(today)) // by due date, undated last, then oldest first
   const done = mine
     .filter((i) => i.completed_at !== null)
     .sort((a, b) => (a.completed_at! < b.completed_at! ? 1 : a.completed_at! > b.completed_at! ? -1 : 0))

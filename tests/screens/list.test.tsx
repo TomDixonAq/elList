@@ -16,6 +16,7 @@ import { useKeyboardInset } from '../../src/app/useKeyboardInset'
 import { Toasts } from '../../src/components/Toasts'
 import { resetToastsForTests } from '../../src/components/toastStore'
 import type { Item, List } from '../../src/domain/types'
+import { addDays, todayLocal } from '../../src/domain/dates'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const B = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -113,12 +114,26 @@ describe('ListScreen header', () => {
     expect(await screen.findByText("This list isn't available.")).toBeInTheDocument()
   })
 
-  it('lists open items in the order they were added', async () => {
+  it('with no due dates, lists open items in the order they were added', async () => {
     renderAt([`/list/${MINE}`])
     await screen.findByText('Wrap paper')
     const rows = screen.getAllByRole('listitem').map((r) => r.textContent)
     expect(rows[0]).toContain('Wrap paper')
     expect(rows[1]).toContain('Ribbon')
+  })
+
+  it('lists open items by due date, soonest first, with undated ones at the bottom', async () => {
+    const today = todayLocal()
+    await db.items.bulkPut([
+      item('d1', 'Next week', { due_date: addDays(today, 7), created_at: '2026-01-03T00:00:00Z' }),
+      item('d2', 'Overdue', { due_date: addDays(today, -2), created_at: '2026-01-04T00:00:00Z' }),
+      item('d3', 'Tomorrow', { due_date: addDays(today, 1), created_at: '2026-01-05T00:00:00Z' }),
+    ])
+    renderAt([`/list/${MINE}`])
+    await screen.findByText('Next week')
+    const names = screen.getAllByRole('listitem').map((r) => r.textContent ?? '')
+    const order = ['Overdue', 'Tomorrow', 'Next week', 'Wrap paper', 'Ribbon'].map((t) => names.findIndex((n) => n.includes(t)))
+    expect(order).toEqual([0, 1, 2, 3, 4])
   })
 })
 
@@ -418,6 +433,26 @@ describe('add bar', () => {
     await waitFor(async () => expect((await db.items.toArray()).filter((i) => i.text === 'Tape')).toHaveLength(1))
     expect(input).toHaveValue('')
     expect(input).toHaveFocus()
+  })
+
+  it('scrolls the new item into view and highlights it, so it never lands out of sight', async () => {
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      const user = userEvent.setup()
+      renderAt([`/list/${MINE}`])
+      const input = await screen.findByRole('textbox', { name: 'Add to Gift ideas' })
+      await user.type(input, 'Candles{Enter}')
+      const row = (await screen.findByText('Candles')).closest('li') as HTMLElement
+      await waitFor(() => expect(scrolled).toContain(row))
+      expect(row).toHaveClass('just-added')
+      expect(input).toHaveFocus()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 })
 
