@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>elList</title>
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FBF5EF" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1C1114" />
+    <meta name="theme-color" content="#FBF5EF" />
+    <!-- Light or dark before the first paint; same rules as src/theme/themeChoice.ts. -->
+    <script>try{var t=localStorage.getItem('ellist.theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}</script>
     <link rel="icon" href="./favicon.ico" sizes="48x48" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png" />

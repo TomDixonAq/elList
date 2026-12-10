@@ -7,6 +7,7 @@ import '@fontsource/figtree/latin-800.css'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './app/App'
 import { startAutoUpdate } from './app/pwaUpdate'
+import { applyTheme, readTheme, watchSystemTheme } from './theme/themeChoice'
 import './theme/theme.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -15,4 +16,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+applyTheme(readTheme())
+watchSystemTheme()
 startAutoUpdate(registerSW)

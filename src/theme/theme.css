@@ -30,33 +30,33 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1C1114;
-    --card: #2A1B1F;
-    --edge: #3A2A2E;
-    --divider: #34252A;
-    --ink: #F3E1DB;
-    --soft: #C4A39A;
-    --accent: #E0705A;
-    --accent-ink: #2A1410;
-    --accent-tint: #E0705A2A;
-    --accent-tint-ink: #FFB8A6;
-    --track: #2F2024;
-    --scrim: rgba(0, 0, 0, 0.6);
-    --partner: #E9A24A;
-    --partner-ink: #2A1410;
-    --danger: #FF9A8A;
-    --leaf: #E0705A;
-    --leaf2: #E9A24A;
-    /* The card colour barely shows on the dark track, so the thumb takes the accent. */
-    --thumb: var(--accent);
-    --thumb-ink: var(--accent-ink);
-    --accent-strong: #FFB8A6;
-    --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-    --glow: drop-shadow(0 0 8px #e0705a88);
-    color-scheme: dark;
-  }
+/* Dark: set on the root by src/theme/themeChoice.ts (and index.html before the
+   first paint) from the You sheet choice or, on Match phone, the phone setting. */
+:root[data-theme="dark"] {
+  --bg: #1C1114;
+  --card: #2A1B1F;
+  --edge: #3A2A2E;
+  --divider: #34252A;
+  --ink: #F3E1DB;
+  --soft: #C4A39A;
+  --accent: #E0705A;
+  --accent-ink: #2A1410;
+  --accent-tint: #E0705A2A;
+  --accent-tint-ink: #FFB8A6;
+  --track: #2F2024;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --partner: #E9A24A;
+  --partner-ink: #2A1410;
+  --danger: #FF9A8A;
+  --leaf: #E0705A;
+  --leaf2: #E9A24A;
+  /* The card colour barely shows on the dark track, so the thumb takes the accent. */
+  --thumb: var(--accent);
+  --thumb-ink: var(--accent-ink);
+  --accent-strong: #FFB8A6;
+  --fab-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  --glow: drop-shadow(0 0 8px #e0705a88);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -150,7 +150,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .msheet-actions .btn { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; user-select: none; }
 .msheet-actions .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--card); }
 .msheet-field { display: flex; flex-direction: column; gap: 8px; }
-.msheet-field label { font-size: 14px; font-weight: 700; }
+.msheet-field label, .msheet-label { font-size: 14px; font-weight: 700; }
 .msheet-field input { font: inherit; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); }
 .msheet-field input:disabled { opacity: 0.55; }
 .msheet-hint { margin: 0; font-size: 13px; color: var(--soft); }

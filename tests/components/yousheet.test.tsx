@@ -51,6 +51,40 @@ afterEach(() => {
   setEngineForTests(null)
 })
 
+describe('YouSheet colours', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    delete document.documentElement.dataset.theme
+    window.matchMedia = vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  })
+
+  it('offers Match phone, Light and Dark, with Match phone chosen at first', async () => {
+    render(<YouSheet onClose={() => {}} />)
+    const group = await screen.findByRole('radiogroup', { name: 'Colours' })
+    const names = [...group.querySelectorAll('[role=radio]')].map((r) => r.textContent)
+    expect(names).toEqual(['Match phone', 'Light', 'Dark'])
+    expect(screen.getByRole('radio', { name: 'Match phone' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('choosing Dark changes the colours at once and is remembered', async () => {
+    render(<YouSheet onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Dark' }))
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('ellist.theme')).toBe('dark')
+  })
+
+  it('shows the saved choice when opened again, and works offline', async () => {
+    localStorage.setItem('ellist.theme', 'light')
+    setOnLine(false)
+    render(<YouSheet onClose={() => {}} />)
+    const light = await screen.findByRole('radio', { name: 'Light' })
+    expect(light).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+})
+
 describe('YouSheet', () => {
   it('shows my display name in an editable field', async () => {
     render(<YouSheet onClose={() => {}} />)

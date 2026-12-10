@@ -6,8 +6,10 @@ import { signOut } from '../auth/useSession'
 import { Sheet } from './Sheet'
 import { ConfirmSheet } from './ConfirmSheet'
 import { useOffline } from './useOffline'
+import { Segmented } from './Choice'
+import { readTheme, setTheme, type ThemeChoice } from '../theme/themeChoice'
 
-/** Your display name (online only) and Sign out. Waiting changes are confirmed in a sheet, not the browser dialog. */
+/** Your display name (online only), light or dark (this phone only), and Sign out. Waiting changes are confirmed in a sheet, not the browser dialog. */
 export function YouSheet({ onClose }: { onClose(): void }) {
   const me = useMe()
   const profiles = useProfiles()
@@ -19,6 +21,12 @@ export function YouSheet({ onClose }: { onClose(): void }) {
   // Counted when Sign out is tapped (not from a live query that starts at 0).
   const [waiting, setWaiting] = useState<number | null>(null)
   const [signingOut, setSigningOut] = useState(false)
+  const [theme, setThemeState] = useState<ThemeChoice>(readTheme)
+
+  const chooseTheme = (t: ThemeChoice) => {
+    setThemeState(t)
+    setTheme(t)
+  }
 
   const name = draft ?? current
   const trimmed = name.trim()
@@ -103,6 +111,19 @@ export function YouSheet({ onClose }: { onClose(): void }) {
             Save name
           </button>
         </form>
+        <div className="msheet-field">
+          <span className="msheet-label">Colours</span>
+          <Segmented
+            label="Colours"
+            options={[
+              { value: 'system', label: 'Match phone' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={theme}
+            onChange={chooseTheme}
+          />
+        </div>
         <div className="msheet-actions">
           <button type="button" className="btn danger" disabled={signingOut} onClick={() => void askSignOut()}>
             Sign out

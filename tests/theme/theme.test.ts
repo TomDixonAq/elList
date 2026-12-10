@@ -14,16 +14,7 @@ function rule(selector: string, within = css): string {
   return rest.slice(open + 1, rest.indexOf('}', open))
 }
 
-const darkBlock = (() => {
-  const start = css.indexOf('@media (prefers-color-scheme: dark)')
-  const open = css.indexOf('{', start)
-  let depth = 0
-  for (let i = open; i < css.length; i++) {
-    if (css[i] === '{') depth++
-    if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i)
-  }
-  return ''
-})()
+
 
 function vars(decls: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -31,7 +22,8 @@ function vars(decls: string): Record<string, string> {
   return out
 }
 const light = vars(rule(':root'))
-const dark = { ...light, ...vars(rule(':root', darkBlock)) }
+// Dark is chosen by the data-theme attribute (set from the You sheet or the phone), not a media query.
+const dark = { ...light, ...vars(rule(':root[data-theme="dark"]')) }
 
 function resolve(name: string, scope: Record<string, string>): string {
   let v = scope[name]
@@ -53,6 +45,11 @@ const contrast = (a: string, b: string) => {
 }
 
 describe('theme', () => {
+  it('dark colours come only from the data-theme attribute, so Light can override a dark phone', () => {
+    expect(css).not.toContain('prefers-color-scheme')
+    expect(rule(':root[data-theme="dark"]')).toMatch(/color-scheme:\s*dark/)
+  })
+
   it('cards have an 18 px radius', () => {
     expect(rule('.card')).toMatch(/border-radius:\s*18px/)
   })
