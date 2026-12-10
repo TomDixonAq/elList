@@ -105,6 +105,12 @@ describe('theme', () => {
     expect(rule('.strip')).toMatch(/overflow-x:\s*auto/)
   })
 
+  it('a row scrolled into view on a list stops above the add bar, and a new one flashes', () => {
+    expect(rule('.list-screen .trow')).toMatch(/scroll-margin-bottom:\s*calc\(88px \+ env\(safe-area-inset-bottom\) \+ var\(--kb, 0px\)\)/)
+    expect(rule('.trow.just-added')).toMatch(/animation:\s*just-added/)
+    expect(css).toMatch(/@keyframes just-added/)
+  })
+
   it('the Today note keeps room for two lines, so Me and Everyone are the same height', () => {
     expect(rule('.today-note')).toMatch(/line-height:\s*18px/)
     expect(rule('.today-note')).toMatch(/min-height:\s*36px/)

@@ -75,7 +75,7 @@ export function TaskRow({ item, me, profiles, lists, today, variant, showDate = 
   const hasSub = origin !== null || variant === 'everyone' || item.repeat !== null || (variant === 'list' && dayText !== null)
 
   return (
-    <li className={`trow${ticking ? ' ticking' : ''}${done ? ' completed' : ''}`}>
+    <li data-item-id={item.id} className={`trow${ticking ? ' ticking' : ''}${done ? ' completed' : ''}`}>
       <button
         type="button"
         className={`trow-tick${filled ? ' filled' : ''}`}

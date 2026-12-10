@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from 'react'
 import { addItem } from '../data/mutations'
 import { Icon } from './Icon'
 import { showToast } from './toastStore'
+import { revealRow } from './revealRow'
 
-/** Fixed at the bottom of a list: text only, Enter or send adds and keeps the keyboard open. */
+/** Fixed at the bottom of a list: text only, Enter or send adds and keeps the keyboard open, then shows the new row. */
 export function AddBar({ listId, listName }: { listId: string; listName: string }) {
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -14,8 +15,9 @@ export function AddBar({ listId, listName }: { listId: string; listName: string 
     if (text.trim() === '') return
     input.current?.focus()
     try {
-      await addItem({ listId, text })
+      const id = await addItem({ listId, text })
       setText('')
+      revealRow(id)
     } catch (err) {
       showToast({ message: err instanceof Error && err.message === 'text is too long' ? 'That is too long.' : "Couldn't add that. Try again." })
     }

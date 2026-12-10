@@ -96,6 +96,11 @@ input, textarea, select { font-size: max(16px, 1em); }
 .menu-need { font-size: 12px; font-weight: 600; color: var(--soft); }
 .list-screen .title { margin-top: 8px; }
 .list-sub { margin: 4px 0 16px; font-size: 13px; color: var(--soft); }
+/* Scrolling a row into view stops above the add bar (and the keyboard). */
+.list-screen .trow { scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
+/* A row just added from the add bar flashes once, so you can see where it went. */
+.trow.just-added { animation: just-added 1.2s ease-out; }
+@keyframes just-added { from { background: var(--accent-tint); } to { background: transparent; } }
 .list-screen .card { list-style: none; margin: 0; padding: 0 14px 0 4px; background: var(--card); border: 1px solid var(--edge); border-radius: 18px; }
 .list-screen .empty { margin: 8px 4px; font-size: 14px; color: var(--soft); }
 .list-screen .note { margin: 6px 4px 0; font-size: 13px; color: var(--soft); }
