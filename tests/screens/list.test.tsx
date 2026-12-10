@@ -500,3 +500,41 @@ describe('useKeyboardInset', () => {
     Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
   })
 })
+
+describe('tags', () => {
+  const heads = () => screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+
+  it('with no tags the list has no group headings', async () => {
+    renderAt([`/list/${MINE}`])
+    await screen.findByText('Wrap paper')
+    expect(heads()).toEqual([])
+  })
+
+  it('groups open items under their tags, A to Z, each by due date, untagged last under Other', async () => {
+    const today = todayLocal()
+    await db.items.bulkPut([
+      item('g1', 'Bread', { tag: 'Bakery', created_at: '2026-01-05T00:00:00Z' }),
+      item('g2', 'Milk', { tag: 'dairy', created_at: '2026-01-06T00:00:00Z' }),
+      item('g3', 'Rolls', { tag: 'bakery', due_date: addDays(today, 1), created_at: '2026-01-07T00:00:00Z' }),
+    ])
+    renderAt([`/list/${MINE}`])
+    await screen.findByText('Rolls')
+    expect(heads()).toEqual(['Bakery', 'dairy', 'Other'])
+    const names = (label: string) =>
+      [...screen.getByRole('region', { name: label }).querySelectorAll('.trow-text')].map((t) => t.textContent)
+    expect(names('Bakery')).toEqual(['Rolls', 'Bread'])
+    expect(names('dairy')).toEqual(['Milk'])
+    expect(names('Other')).toEqual(['Wrap paper', 'Ribbon'])
+  })
+
+  it('adding something already tagged on this list gives the new one the same tag', async () => {
+    await db.items.put(item('g4', 'Milk', { tag: 'Dairy', completed_at: '2026-01-03T00:00:00Z' }))
+    const user = userEvent.setup()
+    renderAt([`/list/${MINE}`])
+    await user.type(await screen.findByRole('textbox', { name: 'Add to Gift ideas' }), ' milk {Enter}')
+    await waitFor(async () => {
+      const added = (await db.items.toArray()).find((i) => i.id !== 'g4' && i.text === 'milk')
+      expect(added?.tag).toBe('Dairy')
+    })
+  })
+})

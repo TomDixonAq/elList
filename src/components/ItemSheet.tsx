@@ -5,6 +5,7 @@ import { completeItem, deleteItem, patchItem, uncompleteItem, type ItemPatch } f
 import { addDays, formatDue, nextSaturday, todayLocal } from '../domain/dates'
 import { canEditFully, listNameFor, partnerLabel as labelForPartner, partnerName, partnerOf } from '../domain/selectors'
 import type { Item, Repeat, RepeatAssign } from '../domain/types'
+import { TAG_MAX, canonicalTag, listTags } from '../domain/tags'
 import { ChipGroup, Segmented } from './Choice'
 import { ConfirmSheet } from './ConfirmSheet'
 import { Icon } from './Icon'
@@ -24,6 +25,8 @@ const REPEAT_LABELS: Record<Repeat, string> = {
   yearly: 'Yearly',
 }
 const MORE_REPEATS: Repeat[] = ['fortnightly', 'monthly', 'yearly']
+// The "+ New" chip in the Tag row. Starts with a NUL character, which no typed tag contains.
+const NEW_TAG = '\u0000new'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -53,7 +56,16 @@ export function ItemSheet({ itemId, onClose }: { itemId: string; onClose: () => 
   const store = useStore()
   const item = store?.items.find((i) => i.id === itemId && i.deleted_at === null)
   if (!store || store.me === null || !item) return null
-  return <ItemSheetBody item={item} me={store.me} profiles={store.profiles} lists={store.lists} onClose={onClose} />
+  return (
+    <ItemSheetBody
+      item={item}
+      me={store.me}
+      profiles={store.profiles}
+      lists={store.lists}
+      tags={listTags(store.items, item.list_id)}
+      onClose={onClose}
+    />
+  )
 }
 
 function ItemSheetBody({
@@ -61,12 +73,15 @@ function ItemSheetBody({
   me,
   profiles,
   lists,
+  tags,
   onClose,
 }: {
   item: Item
   me: string
   profiles: Store['profiles']
   lists: Store['lists']
+  /** The tags already used on this item's list. */
+  tags: string[]
   onClose: () => void
 }) {
   const location = useLocation()
@@ -75,6 +90,9 @@ function ItemSheetBody({
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  // The "+ New" tag box: null while closed.
+  const [newTag, setNewTag] = useState<string | null>(null)
+  const tagBoxDone = useRef(false)
   const dateInput = useRef<HTMLInputElement>(null)
 
   // What the fields last saved (or loaded) as, so a close right after a blur doesn't save twice.
@@ -191,6 +209,24 @@ function ItemSheetBody({
   }
   // A repeat needs a date, so clearing the date clears the repeat.
   const clearDate = () => void save({ due_date: null, repeat: null })
+
+  // Tag: the list's tags as chips (tap the chosen one to clear it), or "+ New" to type one.
+  const tag = item.tag ?? null
+  const chooseTag = (v: string | null) => {
+    if (v === NEW_TAG) {
+      tagBoxDone.current = false
+      return setNewTag('')
+    }
+    void save({ tag: v })
+  }
+  // Enter or Escape closes the box, and closing it blurs it: act only once.
+  const closeTagBox = (commit: boolean) => {
+    if (tagBoxDone.current) return
+    tagBoxDone.current = true
+    const t = commit ? canonicalTag(newTag ?? '', tags) : null
+    setNewTag(null)
+    if (t !== null && t !== tag) void save({ tag: t })
+  }
 
   const repeatValue: RepeatChoice =
     item.repeat === null ? 'never' : item.repeat === 'daily' || item.repeat === 'weekly' ? item.repeat : 'more'
@@ -366,6 +402,43 @@ function ItemSheetBody({
                 </div>
               ) : (
                 <span className="isheet-value">{item.repeat === null ? 'Never' : REPEAT_LABELS[item.repeat]}</span>
+              )}
+            </Row>
+
+            <Row label="Tag">
+              {!full ? (
+                <span className="isheet-value">{tag ?? 'None'}</span>
+              ) : newTag !== null ? (
+                <input
+                  className="isheet-tag-input"
+                  aria-label="New tag"
+                  placeholder="e.g. Bakery, Living room"
+                  value={newTag}
+                  maxLength={TAG_MAX}
+                  enterKeyHint="done"
+                  autoFocus
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onBlur={() => closeTagBox(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      closeTagBox(true)
+                    } else if (e.key === 'Escape') {
+                      // Close the box, not the whole sheet.
+                      e.preventDefault()
+                      e.nativeEvent.stopPropagation()
+                      closeTagBox(false)
+                    }
+                  }}
+                />
+              ) : (
+                <ChipGroup
+                  label="Tag"
+                  value={tag === null ? null : (tags.find((t) => t.toLocaleLowerCase() === tag.toLocaleLowerCase()) ?? tag)}
+                  onChange={chooseTag}
+                  clearable
+                  options={[...tags.map((t) => ({ value: t, label: t })), { value: NEW_TAG, label: '+ New' }]}
+                />
               )}
             </Row>
 

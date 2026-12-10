@@ -6,6 +6,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { todayLocal } from '../domain/dates'
 import { nextDueDate, nextOccurrenceId } from '../domain/recurrence'
+import { TAG_MAX } from '../domain/tags'
 import type { Item, Repeat, RepeatAssign } from '../domain/types'
 import { db as defaultDb, type ElListDB } from './db'
 import type { ItemRpc } from './server'
@@ -14,9 +15,9 @@ export interface MutationOptions {
   db?: ElListDB
 }
 
-export type ItemPatch = Partial<Pick<Item, 'text' | 'assignee_id' | 'due_date' | 'repeat' | 'repeat_assign' | 'note'>>
+export type ItemPatch = Partial<Pick<Item, 'text' | 'assignee_id' | 'due_date' | 'repeat' | 'repeat_assign' | 'note' | 'tag'>>
 
-const EDITABLE_FIELDS = ['text', 'assignee_id', 'due_date', 'repeat', 'repeat_assign', 'note'] as const
+const EDITABLE_FIELDS = ['text', 'assignee_id', 'due_date', 'repeat', 'repeat_assign', 'note', 'tag'] as const
 const TEXT_MAX = 500
 const NOTE_MAX = 1000
 
@@ -33,6 +34,12 @@ function cleanText(text: string): string {
 function cleanNote(note: string | null | undefined): string | null {
   const trimmed = (note ?? '').trim()
   if (charLength(trimmed) > NOTE_MAX) throw new Error('note is too long')
+  return trimmed === '' ? null : trimmed
+}
+
+function cleanTag(tag: string | null | undefined): string | null {
+  const trimmed = (tag ?? '').trim()
+  if (charLength(trimmed) > TAG_MAX) throw new Error('tag is too long')
   return trimmed === '' ? null : trimmed
 }
 
@@ -86,11 +93,13 @@ export async function addItem(
     repeat?: Repeat | null
     repeatAssign?: RepeatAssign
     note?: string | null
+    tag?: string | null
   },
   opts?: MutationOptions,
 ): Promise<string> {
   const text = cleanText(input.text)
   const note = cleanNote(input.note)
+  const tag = cleanTag(input.tag)
   const assigneeId = input.assigneeId ?? null
   const dueDate = input.dueDate ?? null
   const repeat = input.repeat ?? null
@@ -108,6 +117,7 @@ export async function addItem(
       repeat,
       repeat_assign: repeatAssign,
       note,
+      tag,
       completed_at: null,
       completed_by: null,
       created_by: userId,
@@ -128,6 +138,8 @@ export async function addItem(
         p_repeat_assign: repeatAssign,
         p_note: note,
         p_client_ts: now,
+        // Sent only when set, so adding still works on a server from before tags.
+        ...(tag !== null ? { p_tag: tag } : {}),
       },
       [id],
     )
@@ -141,6 +153,7 @@ export async function patchItem(id: string, patch: ItemPatch, opts?: MutationOpt
     if (patch[key] === undefined) continue
     if (key === 'text') clean.text = cleanText(patch.text!)
     else if (key === 'note') clean.note = cleanNote(patch.note)
+    else if (key === 'tag') clean.tag = cleanTag(patch.tag)
     else Object.assign(clean, { [key]: patch[key] })
   }
   const fields = Object.keys(clean)
@@ -190,6 +203,7 @@ export async function completeItem(id: string, opts?: MutationOptions): Promise<
           repeat: item.repeat,
           repeat_assign: item.repeat_assign,
           note: item.note,
+          tag: item.tag ?? null,
           completed_at: null,
           completed_by: null,
           created_by: item.created_by,

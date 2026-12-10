@@ -1,6 +1,5 @@
 import { v4 as uuid } from 'uuid'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import itemRpcsSql from '../../supabase/migrations/0003_item_rpcs.sql?raw'
 import { ElListDB } from '../../src/data/db'
 import { addItem, completeItem, deleteItem, patchItem, uncompleteItem } from '../../src/data/mutations'
 import { RpcError, SupabaseServer, rpcErrorFrom } from '../../src/data/server'
@@ -8,6 +7,14 @@ import { SyncEngine } from '../../src/data/sync'
 import { nextOccurrenceId } from '../../src/domain/recurrence'
 import type { Item, List } from '../../src/domain/types'
 import { FakeServer } from './fakeServer'
+
+// Every migration, in order: a later definition of a function replaces an earlier one.
+const migrationSql = Object.entries(
+  import.meta.glob<string>('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }),
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, sql]) => sql)
+  .join('\n')
 
 const ME = '10000000-0000-4000-8000-000000000001'
 const PARTNER = '10000000-0000-4000-8000-000000000002'
@@ -208,14 +215,51 @@ describe('mutations', () => {
     expect(rows[2]).toMatchObject({ rpc: 'delete_item', itemIds: [A] })
   })
 
+  it('addItem stores a trimmed tag and sends it; with no tag it sends none, as an older server expects', async () => {
+    const tagged = await addItem({ listId: LIST, text: 'Bread', tag: '  Bakery  ' }, o())
+    const plain = await addItem({ listId: LIST, text: 'Milk' }, o())
+    expect((await db.items.get(tagged))!.tag).toBe('Bakery')
+    expect((await db.items.get(plain))!.tag).toBeNull()
+    const [first, second] = await db.outbox.orderBy('seq').toArray()
+    expect(first.args.p_tag).toBe('Bakery')
+    expect('p_tag' in second.args).toBe(false)
+  })
+
+  it('addItem treats a blank tag as none and refuses one over 40 characters', async () => {
+    const id = await addItem({ listId: LIST, text: 'Bread', tag: '   ' }, o())
+    expect((await db.items.get(id))!.tag).toBeNull()
+    await expect(addItem({ listId: LIST, text: 'Bread', tag: 'x'.repeat(41) }, o())).rejects.toThrow('tag is too long')
+  })
+
+  it('patchItem sets, trims and clears a tag', async () => {
+    const id = await addItem({ listId: LIST, text: 'Bread' }, o())
+    await patchItem(id, { tag: ' Bakery ' }, o())
+    expect((await db.items.get(id))!.tag).toBe('Bakery')
+    await patchItem(id, { tag: '' }, o())
+    expect((await db.items.get(id))!.tag).toBeNull()
+    const patches = (await db.outbox.toArray()).filter((r) => r.rpc === 'patch_item')
+    expect(patches.map((r) => r.args.p_patch)).toEqual([{ tag: 'Bakery' }, { tag: null }])
+  })
+
+  it('a repeating item ticked offline keeps its tag on the next one', async () => {
+    await db.items.put(item({ due_date: '2026-12-01', repeat: 'weekly', tag: 'Garden' }))
+    await completeItem(A, o())
+    expect((await db.items.get(nextOccurrenceId(A)))!.tag).toBe('Garden')
+  })
+
   it('outbox args use exactly the parameter names of the SQL functions', async () => {
-    const sqlParams = new Map<string, string[]>()
-    for (const m of itemRpcsSql.matchAll(/create function public\.(\w+)\(([\s\S]*?)\) returns/g)) {
-      sqlParams.set(m[1], m[2].split(',').map((p) => p.trim().split(/\s+/)[0]).filter(Boolean))
+    // Required parameters must all be sent; ones with a default may be left out.
+    const sqlParams = new Map<string, { required: string[]; optional: string[] }>()
+    for (const m of migrationSql.matchAll(/create (?:or replace )?function public\.(\w+)\(([\s\S]*?)\) returns/g)) {
+      const params = m[2].split(',').map((p) => p.trim()).filter(Boolean)
+      sqlParams.set(m[1], {
+        required: params.filter((p) => !/\sdefault\s/.test(p)).map((p) => p.split(/\s+/)[0]),
+        optional: params.filter((p) => /\sdefault\s/.test(p)).map((p) => p.split(/\s+/)[0]),
+      })
     }
 
-    const id = await addItem({ listId: LIST, text: 'Milk' }, o())
-    await patchItem(id, { text: 'Oat milk' }, o())
+    const id = await addItem({ listId: LIST, text: 'Milk', tag: 'Dairy' }, o())
+    await patchItem(id, { text: 'Oat milk', tag: 'Fridge' }, o())
     await completeItem(id, o())
     await uncompleteItem(id, o())
     await deleteItem(id, o())
@@ -223,7 +267,10 @@ describe('mutations', () => {
     const rows = await db.outbox.orderBy('seq').toArray()
     expect(rows.map((r) => r.rpc)).toEqual(['add_item', 'patch_item', 'complete_item', 'uncomplete_item', 'delete_item'])
     for (const row of rows) {
-      expect(Object.keys(row.args).sort(), row.rpc).toEqual([...sqlParams.get(row.rpc)!].sort())
+      const { required, optional } = sqlParams.get(row.rpc)!
+      const sent = Object.keys(row.args)
+      expect(sent.filter((k) => !optional.includes(k)).sort(), row.rpc).toEqual([...required].sort())
+      expect(sent.filter((k) => !required.includes(k) && !optional.includes(k)), row.rpc).toEqual([])
     }
   })
 })

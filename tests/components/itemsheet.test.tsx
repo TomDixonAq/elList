@@ -454,3 +454,66 @@ describe('ItemSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 })
+
+describe('ItemSheet tag', () => {
+  beforeEach(async () => {
+    await db.items.bulkPut([
+      item('t1', 'Bread', { tag: 'Bakery' }),
+      item('t2', 'Milk', { tag: 'Dairy', completed_at: '2026-01-02T00:00:00Z' }),
+      item('t3', 'Elsewhere', { list_id: HIDDEN, tag: 'Garage' }),
+    ])
+  })
+
+  it("offers the list's tags, and none is chosen on an untagged item", async () => {
+    renderSheet('i1')
+    const group = (await dialog()).getByRole('group', { name: 'Tag' })
+    const chips = within(group).getAllByRole('button').map((b) => b.textContent)
+    expect(chips).toEqual(['Bakery', 'Dairy', '+ New'])
+    expect(within(group).getByRole('button', { name: 'Bakery' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('tapping a tag sets it, and tapping it again clears it', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const dlg = await dialog()
+    await user.click(dlg.getByRole('button', { name: 'Bakery' }))
+    await waitFor(async () => expect((await stored('i1')).tag).toBe('Bakery'))
+    await waitFor(() => expect(dlg.getByRole('button', { name: 'Bakery' })).toHaveAttribute('aria-pressed', 'true'))
+    await user.click(dlg.getByRole('button', { name: 'Bakery' }))
+    await waitFor(async () => expect((await stored('i1')).tag).toBeNull())
+  })
+
+  it('+ New takes a typed tag, spelt the way the list already spells it', async () => {
+    const user = userEvent.setup()
+    renderSheet('i1')
+    const dlg = await dialog()
+    await user.click(dlg.getByRole('button', { name: '+ New' }))
+    await user.type(dlg.getByRole('textbox', { name: 'New tag' }), '  dairy {Enter}')
+    await waitFor(async () => expect((await stored('i1')).tag).toBe('Dairy'))
+    expect(dlg.queryByRole('textbox', { name: 'New tag' })).not.toBeInTheDocument()
+
+    await user.click(dlg.getByRole('button', { name: '+ New' }))
+    await user.type(dlg.getByRole('textbox', { name: 'New tag' }), 'Living Room{Enter}')
+    await waitFor(async () => expect((await stored('i1')).tag).toBe('Living Room'))
+  })
+
+  it('a blank new tag, or Escape, changes nothing', async () => {
+    const user = userEvent.setup()
+    renderSheet('t1')
+    const dlg = await dialog()
+    await user.click(dlg.getByRole('button', { name: '+ New' }))
+    await user.type(dlg.getByRole('textbox', { name: 'New tag' }), '   {Enter}')
+    await user.click(dlg.getByRole('button', { name: '+ New' }))
+    await user.type(dlg.getByRole('textbox', { name: 'New tag' }), 'Oops{Escape}')
+    expect(dlg.queryByRole('textbox', { name: 'New tag' })).not.toBeInTheDocument()
+    expect((await stored('t1')).tag).toBe('Bakery')
+  })
+
+  it("on the partner's private list, an assigned item shows its tag but it can't be changed", async () => {
+    await db.items.update('i4', { tag: 'Garage' })
+    renderSheet('i4')
+    const dlg = await dialog()
+    expect(dlg.queryByRole('group', { name: 'Tag' })).not.toBeInTheDocument()
+    expect(dlg.getByText('Garage')).toBeInTheDocument()
+  })
+})

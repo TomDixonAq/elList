@@ -23,6 +23,7 @@ const ITEM_COLUMNS = [
   'note',
   'repeat',
   'repeat_assign',
+  'tag',
   'text',
   'updated_at',
 ]

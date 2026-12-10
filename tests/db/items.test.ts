@@ -145,7 +145,7 @@ describe('add_item', () => {
     const r = await row(item)
     expect(r?.note).toBe('semi-skimmed')
     expect(Object.keys(r!.field_clock).sort()).toEqual(
-      ['assignee_id', 'due_date', 'note', 'repeat', 'repeat_assign', 'text'].sort(),
+      ['assignee_id', 'due_date', 'note', 'repeat', 'repeat_assign', 'tag', 'text'].sort(),
     )
     expect(new Date(r!.field_clock.text).toISOString()).toBe(new Date(T0).toISOString())
   })

@@ -5,7 +5,16 @@ import { showToast } from './toastStore'
 import { revealRow } from './revealRow'
 
 /** Fixed at the bottom of a list: text only, Enter or send adds and keeps the keyboard open, then shows the new row. */
-export function AddBar({ listId, listName }: { listId: string; listName: string }) {
+export function AddBar({
+  listId,
+  listName,
+  tagFor,
+}: {
+  listId: string
+  listName: string
+  /** The tag an item with this text already has on the list, so a repeat buy lands in the same group. */
+  tagFor?: (text: string) => string | null
+}) {
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const label = `Add to ${listName}`
@@ -15,7 +24,7 @@ export function AddBar({ listId, listName }: { listId: string; listName: string 
     if (text.trim() === '') return
     input.current?.focus()
     try {
-      const id = await addItem({ listId, text })
+      const id = await addItem({ listId, text, tag: tagFor?.(text) ?? null })
       setText('')
       revealRow(id)
     } catch (err) {

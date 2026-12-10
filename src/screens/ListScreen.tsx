@@ -11,6 +11,7 @@ import { useToday } from '../app/useToday'
 import { useStore } from '../data/hooks'
 import { deleteList, renameList, setListShared } from '../data/listOps'
 import { compareTasks, openCount, partnerOf, partnerName } from '../domain/selectors'
+import { groupByTag, tagForText } from '../domain/tags'
 import type { Item, List, Profile } from '../domain/types'
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -102,6 +103,8 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
 
   const mine = items.filter((i) => i.list_id === list.id && i.deleted_at === null)
   const open = mine.filter((i) => i.completed_at === null).sort(compareTasks(today)) // by due date, undated last, then oldest first
+  const groups = groupByTag(open)
+  const grouped = groups.some((g) => g.tag !== null)
   const done = mine
     .filter((i) => i.completed_at !== null)
     .sort((a, b) => (a.completed_at! < b.completed_at! ? 1 : a.completed_at! > b.completed_at! ? -1 : 0))
@@ -250,7 +253,19 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
       )}
       <p className="list-sub">{kind} · {n} open</p>
 
-      {open.length > 0 ? <ul className="card">{open.map((i) => row(i))}</ul> : <p className="empty">Nothing here yet.</p>}
+      {open.length === 0 ? (
+        <p className="empty">Nothing here yet.</p>
+      ) : grouped ? (
+        // Tagged: a heading and card per tag, A to Z, untagged last under Other.
+        groups.map((g) => (
+          <section key={g.tag ?? ''} className="tag-group" aria-label={g.tag ?? 'Other'}>
+            <h2 className="sec-head tag-head">{g.tag ?? 'Other'}</h2>
+            <ul className="card">{g.items.map((i) => row(i))}</ul>
+          </section>
+        ))
+      ) : (
+        <ul className="card">{open.map((i) => row(i))}</ul>
+      )}
       {done.length > 0 && (
         <>
           <button type="button" className="done-toggle" aria-expanded={showDone} onClick={() => setShowDone((x) => !x)}>
@@ -261,7 +276,7 @@ function ListLoaded({ me, profiles, lists, items }: { me: string; profiles: Prof
         </>
       )}
 
-      <AddBar listId={list.id} listName={list.name} />
+      <AddBar listId={list.id} listName={list.name} tagFor={(text) => tagForText(items, list.id, text)} />
       {confirmDelete && (
         <ConfirmSheet
           title={`Delete '${list.name}'?`}

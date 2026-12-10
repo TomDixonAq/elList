@@ -310,6 +310,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .isheet-label { flex: none; width: 64px; font-size: 14px; font-weight: 700; color: var(--soft); }
 .isheet-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .isheet-value { font-size: 15px; font-weight: 600; }
+.isheet-tag-input { width: 100%; min-height: 44px; box-sizing: border-box; font: inherit; font-size: 16px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--edge); background: var(--bg); color: var(--ink); }
 .isheet-repeat { display: flex; flex-direction: column; gap: 8px; }
 .isheet .chips { gap: 6px; }
 .isheet-pill { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--accent-tint); color: var(--accent-tint-ink); font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }

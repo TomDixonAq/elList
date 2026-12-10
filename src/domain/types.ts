@@ -25,6 +25,8 @@ export interface Item {
   repeat: Repeat | null
   repeat_assign: RepeatAssign
   note: string | null
+  /** Groups the item on its list. Absent on rows saved before tags existed. */
+  tag?: string | null
   completed_at: string | null
   completed_by: string | null
   created_by: string
